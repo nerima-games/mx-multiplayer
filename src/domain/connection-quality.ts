@@ -88,7 +88,11 @@ const receivePong = (state: ConnectionQuality, nonce: NonNegativeSafeInteger, no
   if (state.status === 'disconnected' || state.pendingPing?.nonce !== nonce) {
     return state
   }
-  const rttMs = milliseconds(now - state.pendingPing.sentAt)
+  const elapsedMs = now - state.pendingPing.sentAt
+  if (elapsedMs < ZERO) {
+    return state
+  }
+  const rttMs = milliseconds(elapsedMs)
   let slowSince: ConnectionQualityMilliseconds | undefined = undefined
   if (rttMs > SLOW_RTT_MS) {
     slowSince = state.slowSince ?? now
