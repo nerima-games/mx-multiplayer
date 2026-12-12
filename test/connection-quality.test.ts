@@ -1,29 +1,39 @@
 import { describe, expect, it } from '@effect/vitest'
+import { Schema } from 'effect'
 import { ProtocolError, TransportError } from '../src/domain/errors'
-import { connectionFailureReason, initialConnectionQuality, updateConnectionQuality } from '../src/domain/connection-quality'
+import {
+  connectionFailureReason,
+  ConnectionQualityMillisecondsSchema,
+  initialConnectionQuality,
+  updateConnectionQuality,
+} from '../src/domain/connection-quality'
+import { NonNegativeSafeIntegerSchema } from '../src/domain/codec'
+
+const milliseconds = Schema.decodeUnknownSync(ConnectionQualityMillisecondsSchema)
+const integer = Schema.decodeUnknownSync(NonNegativeSafeIntegerSchema)
 
 describe('connection quality', () => {
   it('uses strict RTT and inclusive duration boundaries', () => {
-    let state = initialConnectionQuality(0)
-    state = updateConnectionQuality(state, { type: 'ping', nonce: 1, now: 0 })
-    state = updateConnectionQuality(state, { type: 'pong', nonce: 1, now: 500 })
+    let state = initialConnectionQuality(milliseconds(0))
+    state = updateConnectionQuality(state, { type: 'ping', nonce: integer(1), now: milliseconds(0) })
+    state = updateConnectionQuality(state, { type: 'pong', nonce: integer(1), now: milliseconds(500) })
     expect(state.rttMs).toBe(500)
-    expect(updateConnectionQuality(state, { type: 'tick', now: 5_500 }).status).toBe('good')
-    state = updateConnectionQuality(state, { type: 'ping', nonce: 2, now: 5_500 })
-    state = updateConnectionQuality(state, { type: 'pong', nonce: 2, now: 6_001 })
-    expect(updateConnectionQuality(state, { type: 'tick', now: 11_000 }).status).toBe('good')
-    expect(updateConnectionQuality(state, { type: 'tick', now: 11_001 }).status).toBe('unstable')
-    expect(updateConnectionQuality(state, { type: 'tick', now: 21_000 }).status).toBe('unstable')
-    expect(updateConnectionQuality(state, { type: 'tick', now: 21_001 }).status).toBe('disconnected')
+    expect(updateConnectionQuality(state, { type: 'tick', now: milliseconds(5_500) }).status).toBe('good')
+    state = updateConnectionQuality(state, { type: 'ping', nonce: integer(2), now: milliseconds(5_500) })
+    state = updateConnectionQuality(state, { type: 'pong', nonce: integer(2), now: milliseconds(6_001) })
+    expect(updateConnectionQuality(state, { type: 'tick', now: milliseconds(11_000) }).status).toBe('good')
+    expect(updateConnectionQuality(state, { type: 'tick', now: milliseconds(11_001) }).status).toBe('unstable')
+    expect(updateConnectionQuality(state, { type: 'tick', now: milliseconds(21_000) }).status).toBe('unstable')
+    expect(updateConnectionQuality(state, { type: 'tick', now: milliseconds(21_001) }).status).toBe('disconnected')
   })
 
   it('classifies bounded RTT and elapsed-time combinations', () => {
     for (const rtt of [0, 499, 500, 501, 900]) {
       for (const elapsed of [0, 4_999, 5_000, 14_999, 15_000]) {
-        let state = initialConnectionQuality(0)
-        state = updateConnectionQuality(state, { type: 'ping', nonce: 1, now: 0 })
-        state = updateConnectionQuality(state, { type: 'pong', nonce: 1, now: rtt })
-        state = updateConnectionQuality(state, { type: 'tick', now: rtt + elapsed })
+        let state = initialConnectionQuality(milliseconds(0))
+        state = updateConnectionQuality(state, { type: 'ping', nonce: integer(1), now: milliseconds(0) })
+        state = updateConnectionQuality(state, { type: 'pong', nonce: integer(1), now: milliseconds(rtt) })
+        state = updateConnectionQuality(state, { type: 'tick', now: milliseconds(rtt + elapsed) })
         let expected = 'good'
         if (elapsed >= 15_000) {
           expected = 'disconnected'
@@ -36,23 +46,46 @@ describe('connection quality', () => {
   })
 
   it('counts attempts per outage, with five delays and a terminal failure', () => {
-    let state = updateConnectionQuality(initialConnectionQuality(0), { type: 'close', reason: undefined, now: 0 })
+    let state = updateConnectionQuality(initialConnectionQuality(milliseconds(0)), { type: 'close', reason: undefined, now: milliseconds(0) })
     for (const [index, delay] of [2_000, 4_000, 8_000, 16_000, 30_000].entries()) {
       expect(state.reconnect.nextDelayMs).toBe(delay)
-      state = updateConnectionQuality(state, { type: 'retry', now: index })
+      state = updateConnectionQuality(state, { type: 'retry', now: milliseconds(index) })
       expect(state.reconnect.attempt).toBe(index + 1)
-      expect(updateConnectionQuality(state, { type: 'retry', now: index })).toBe(state)
+      expect(updateConnectionQuality(state, { type: 'retry', now: milliseconds(index) })).toBe(state)
       if (index < 4) {
-        state = updateConnectionQuality(state, { type: 'close', reason: undefined, now: index })
+        state = updateConnectionQuality(state, { type: 'close', reason: undefined, now: milliseconds(index) })
       }
     }
-    const success = updateConnectionQuality(state, { type: 'reconnected', now: 10 })
+    const success = updateConnectionQuality(state, { type: 'reconnected', now: milliseconds(10) })
     expect(success.reconnect.attempt).toBe(0)
     expect(success.status).toBe('good')
-    state = updateConnectionQuality(state, { type: 'close', reason: undefined, now: 10 })
+    state = updateConnectionQuality(state, { type: 'close', reason: undefined, now: milliseconds(10) })
     expect(state.reconnect.failed).toBe(true)
     expect(state.reconnect.nextDelayMs).toBeUndefined()
-    expect(updateConnectionQuality(state, { type: 'retry', now: 11 })).toBe(state)
+    expect(updateConnectionQuality(state, { type: 'retry', now: milliseconds(11) })).toBe(state)
+  })
+
+  it('ignores stale pongs and events after disconnection', () => {
+    const initial = initialConnectionQuality(milliseconds(0))
+    expect(updateConnectionQuality(initial, { type: 'pong', nonce: integer(1), now: milliseconds(1) })).toBe(initial)
+
+    const pending = updateConnectionQuality(initial, { type: 'ping', nonce: integer(1), now: milliseconds(0) })
+    expect(updateConnectionQuality(pending, { type: 'pong', nonce: integer(2), now: milliseconds(1) })).toBe(pending)
+
+    const disconnected = updateConnectionQuality(initial, { type: 'tick', now: milliseconds(15_000) })
+    expect(updateConnectionQuality(disconnected, { type: 'ping', nonce: integer(1), now: milliseconds(15_001) })).toBe(disconnected)
+    expect(updateConnectionQuality(disconnected, { type: 'pong', nonce: integer(1), now: milliseconds(15_001) })).toBe(disconnected)
+    expect(updateConnectionQuality(disconnected, { type: 'tick', now: milliseconds(15_001) })).toBe(disconnected)
+  })
+
+  it('keeps a reconnected event without an in-flight retry unchanged', () => {
+    const state = initialConnectionQuality(milliseconds(0))
+    expect(updateConnectionQuality(state, { type: 'reconnected', now: milliseconds(1) })).toBe(state)
+  })
+
+  it('accepts finite non-negative fractional milliseconds', () => {
+    expect(milliseconds(0.25)).toBe(0.25)
+    expect(() => milliseconds(-0.25)).toThrow()
   })
 
   it('retains protocol and transport reasons and does not infer browser errors', () => {
