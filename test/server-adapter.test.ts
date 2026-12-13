@@ -1649,3 +1649,29 @@ describe('createServerAdapter', () => {
     expect(applied).toEqual([])
   })
 })
+describe('reconnect snapshot identity', () => {
+  it('keeps same-name players distinct when projecting a reconnect snapshot', () => {
+    const adapter = makeAdapter((_identity, player) => ({
+      chunks: [interestChunk('overworld', player === PLAYER_A ? 0 : 1)],
+      ownerIds: [],
+    }))
+    const oldA = connected(adapter, PLAYER_A)
+    const connectionB = connected(adapter, PLAYER_B)
+    expect(adapter.disconnect(oldA)).toBe(true)
+    const connectionA = connected(adapter, PLAYER_A)
+    const alice = playerSnapshot(PLAYER_A, 1, 'Same')
+    const bob = playerSnapshot(PLAYER_B, 17, 'Same')
+    const inputs = snapshotInputs(replicatedSnapshot(), emptyLocations, worldSnapshot([alice, bob]))
+    const result = Effect.runSync(adapter.handle({
+      _tag: 'PublishWorldState',
+      delivery: { snapshots: [{ world: WORLD, authoritative: authoritativeSnapshot(), inputs }] },
+    }))
+    expect(result._tag).toBe('WorldStatePublished')
+    if (result._tag !== 'WorldStatePublished') {
+      throw new Error('expected world state publication')
+    }
+    expect(result.deliveries.snapshots.find((delivery) => delivery.connection === connectionA)?.snapshot.worldSnapshot.players).toEqual([alice])
+    expect(result.deliveries.snapshots.find((delivery) => delivery.connection === connectionB)?.snapshot.worldSnapshot.players).toEqual([bob])
+    expect(result.deliveries.snapshots.some((delivery) => delivery.connection === oldA)).toBe(false)
+  })
+})
