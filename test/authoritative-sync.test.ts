@@ -40,7 +40,7 @@ import {
   Base64Schema,
   LowercaseHexSha256Schema,
   TransferIdSchema,
-  PROTOCOL_VERSION, WorldId,
+  PROTOCOL_VERSION, WorldId, decodeFrame,
   type WorldSnapshot,
 } from '../src/index'
 
@@ -1350,4 +1350,39 @@ describe('C4 snapshot transfer receiver', () => {
       expect(maximumTransferLimits.maxTotalBytes).toBe(Math.ceil(snapshotBytes.length * 1.25))
     }),
   )
+})
+
+describe('seed and block revision over the wire', () => {
+  it('preserves the seed across join and reconnect and admits only consecutive block revisions', () => {
+    const registry = makeEmptyOwnerRegistry()
+    const roundTrip = (message: Parameters<typeof encodeFrame>[0]) =>
+      Result.getOrThrow(decodeFrame(Result.getOrThrow(encodeFrame(message, registry)), registry))
+    const tracker = new AuthoritativeRevisionTracker()
+    for (const revision of [7, 12]) {
+      const info = roundTrip({ _tag: 'WorldInfo', seed: -1234567, world: overworld })
+      expect(info).toStrictEqual({ _tag: 'WorldInfo', seed: -1234567, world: overworld })
+      const baseline = roundTrip({ ...snapshot(overworld, revision), seed: -1234567, blocks: [
+        { at: { x: 1, y: 64, z: 0 }, block: null, world: overworld },
+      ] })
+      expect(baseline._tag).toBe('WorldSnapshot')
+      if (baseline._tag !== 'WorldSnapshot' || info._tag !== 'WorldInfo') {
+        throw new Error('unexpected message')
+      }
+      expect(baseline.seed).toBe(info.seed)
+      expect(baseline.blocks).toEqual([{ at: { x: 1, y: 64, z: 0 }, block: null, world: overworld }])
+      expect(tracker.ingestSnapshot(baseline)).toEqual({ accepted: true, revision })
+      const edit = roundTrip(replicatedDelta(revision + 1, [], [blockChange(1, 1)]))
+      expect(edit._tag).toBe('ReplicatedWorldDelta')
+      if (edit._tag !== 'ReplicatedWorldDelta') {
+        throw new Error('unexpected message')
+      }
+      expect(edit.blockChanges).toEqual([blockChange(1, 1)])
+      expect(tracker.ingestRevision(overworld, revision - 1)).toMatchObject({ accepted: false, reason: 'duplicate-or-stale' })
+      expect(tracker.ingestRevision(overworld, revision + 2)).toMatchObject({ accepted: false, reason: 'revision-gap' })
+      expect(tracker.ingestRevision(overworld, edit.revision)).toEqual({ accepted: true, revision: revision + 1 })
+      expect(tracker.ingestRevision(overworld, edit.revision)).toMatchObject({ accepted: false, reason: 'duplicate-or-stale' })
+      tracker.disconnect(overworld)
+      expect(tracker.ingestRevision(overworld, revision + 2)).toMatchObject({ accepted: false, reason: 'snapshot-required' })
+    }
+  })
 })
