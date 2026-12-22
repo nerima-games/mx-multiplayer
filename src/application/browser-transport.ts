@@ -1257,7 +1257,7 @@ export const makeConnectionQualityController = (
     close: Effect.gen(function* () {
       state.disposed = true
       wakeController(state)
-      const transport = state.transport
+      const { transport } = state
       if (transport !== undefined) {
         yield* transport.close
       }
