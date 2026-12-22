@@ -1086,6 +1086,14 @@ const controllerClosed = (state: ControllerState, error: ProtocolError | Transpo
   wakeController(state)
 }
 
+const authenticatedQuality = (state: ControllerState): ConnectionQuality => {
+  const now = qualityNow(state)
+  if (state.quality.reconnect.inFlight) {
+    return updateConnectionQuality(state.quality, { now, type: 'reconnected' })
+  }
+  return initialConnectionQuality(now)
+}
+
 const controllerAuthenticated = (state: ControllerState, generation: number): void => {
   if (state.disposed || generation !== state.generation) {
     return
@@ -1095,9 +1103,7 @@ const controllerAuthenticated = (state: ControllerState, generation: number): vo
     return
   }
   state.attemptDeadline = undefined
-  state.quality = state.quality.reconnect.inFlight
-    ? updateConnectionQuality(state.quality, { now: qualityNow(state), type: 'reconnected' })
-    : initialConnectionQuality(qualityNow(state))
+  state.quality = authenticatedQuality(state)
   wakeController(state)
 }
 
