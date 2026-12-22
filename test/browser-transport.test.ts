@@ -236,6 +236,42 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('times out stalled reconnect attempts before and after socket open', () =>
+    Effect.gen(function* () {
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      const first = sockets[0]
+      if (first === undefined) throw new Error('missing initial socket')
+      first.emitClose({ code: 1006 })
+      yield* TestClock.adjust(Duration.millis(2_000))
+      const second = sockets[1]
+      if (second === undefined) throw new Error('missing retry socket')
+      yield* TestClock.adjust(Duration.millis(9_999))
+      expect(second.closes).toHaveLength(0)
+      yield* TestClock.adjust(Duration.millis(1))
+      expect(second.closes).toHaveLength(1)
+      expect(controller.quality().status).toBe('disconnected')
+      yield* TestClock.adjust(Duration.millis(4_000))
+      const third = sockets[2]
+      if (third === undefined) throw new Error('missing second retry socket')
+      third.readyState = READY_STATE_OPEN
+      third.emitOpen()
+      yield* TestClock.adjust(Duration.millis(10_000))
+      expect(third.closes).toHaveLength(1)
+      expect(controller.quality().reconnect.attempt).toBe(2)
+      yield* controller.close
+    }),
+  )
   it.effect('waits for each retry boundary and for resume authentication before reporting success', () =>
     Effect.gen(function* () {
       const sockets: FakeSocket[] = []
