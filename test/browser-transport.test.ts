@@ -237,6 +237,86 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('does not open another socket when disposal occurs while closing the previous socket', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      let calls = 0
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          calls += 1
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      const closeSocket = socket.close.bind(socket)
+      socket.close = (code, reason) => {
+        closeSocket(code, reason)
+        Effect.runSync(controller.close)
+      }
+      socket.readyState = READY_STATE_OPEN
+      socket.emitError()
+      yield* TestClock.adjust(Duration.millis(2_000))
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(calls).toBe(1)
+    }),
+  )
+  it.effect('disposes a socket created while the controller closes', () =>
+    Effect.gen(function* () {
+      const holder: { controller?: ConnectionQualityController } = {}
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          if (holder.controller !== undefined) {
+            Effect.runSync(holder.controller.close)
+          }
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      holder.controller = controller
+      sockets[0]?.emitClose({ code: 1006 })
+      yield* TestClock.adjust(Duration.millis(2_000))
+      expect(sockets).toHaveLength(2)
+      expect(sockets[1]?.closes).toHaveLength(1)
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(sockets).toHaveLength(2)
+    }),
+  )
+  it.effect('does not restart after a socket factory closes the controller and fails', () =>
+    Effect.gen(function* () {
+      const holder: { controller?: ConnectionQualityController } = {}
+      const socket = new FakeSocket()
+      let calls = 0
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          calls += 1
+          if (holder.controller !== undefined) {
+            Effect.runSync(holder.controller.close)
+            throw new Error('factory failed')
+          }
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      holder.controller = controller
+      socket.emitClose({ code: 1006 })
+      yield* TestClock.adjust(Duration.millis(2_000))
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(calls).toBe(2)
+      expect(controller.quality().status).toBe('disconnected')
+    }),
+  )
   it.effect('ignores authentication when token storage closes the controller', () =>
     Effect.gen(function* () {
       const socket = new FakeSocket()
