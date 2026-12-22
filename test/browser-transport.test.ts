@@ -260,6 +260,33 @@ const readWithReconnect = (
 })
 
 describe('connection quality controller', () => {
+  it.effect('stops a reader waiting for replacement when the caller closes', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(10_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      })
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      const state = { polls: 0, stopped: false, takes: 0 }
+      const reader = yield* Effect.forkChild(readWithReconnect(controller, state))
+      yield* Effect.yieldNow
+      socket.emitError()
+      for (let i = 0; i < 20; i += 1) {
+        yield* Effect.yieldNow
+      }
+      expect(state.takes).toBe(1)
+      state.stopped = true
+      yield* controller.close
+      yield* TestClock.adjust(Duration.millis(100))
+      expect(yield* Fiber.join(reader)).toBe('stopped')
+    }),
+  )
   it.effect('keeps a reconnect socket open when pong wakes the controller before authentication', () =>
     Effect.gen(function* () {
       const sockets: FakeSocket[] = []
