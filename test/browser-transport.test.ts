@@ -1,9 +1,10 @@
 import { describe, expect, it } from '@effect/vitest'
-import { Duration, Effect, Queue, Result } from 'effect'
+import { Clock, Duration, Effect, Queue, Result } from 'effect'
 import * as TestClock from 'effect/testing/TestClock'
 import {
   type BrowserWebSocketTransport,
   type BrowserWebSocketTransportOptions,
+  type ConnectionQualityController,
   type ReconnectAuthOptions,
   type UrlLike,
   type WebSocketLike,
@@ -236,6 +237,84 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('ignores authentication when token storage closes the controller', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      let controller: ConnectionQualityController | undefined
+      controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: {
+          loadToken: () => 'saved',
+          playerId: 'alice',
+          saveToken: () => {
+            if (controller !== undefined) {
+              Effect.runSync(controller.close)
+            }
+          },
+        },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      })
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      expect(socket.closes).toHaveLength(1)
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(socket.closes).toHaveLength(1)
+    }),
+  )
+  it.effect('rejects authentication received after the deadline before the timer runs', () =>
+    Effect.gen(function* () {
+      const baseClock = yield* Clock.Clock
+      let now = 0n
+      const clock: Clock.Clock = {
+        currentTimeMillis: baseClock.currentTimeMillis,
+        currentTimeMillisUnsafe: () => baseClock.currentTimeMillisUnsafe(),
+        currentTimeNanos: baseClock.currentTimeNanos,
+        currentTimeNanosUnsafe: () => baseClock.currentTimeNanosUnsafe(),
+        monotonicTimeNanos: Effect.sync(() => now),
+        monotonicTimeNanosUnsafe: () => now,
+        sleep: (duration) => baseClock.sleep(duration),
+      }
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      }).pipe(Effect.provideService(Clock.Clock, clock))
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      now = 10_000_000_000n
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      yield* Effect.yieldNow
+      expect(controller.quality().status).toBe('disconnected')
+      expect(socket.closes).toHaveLength(1)
+      yield* controller.close
+    }),
+  )
+  it.effect('marks a heartbeat send failure as disconnected', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(1_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      })
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      socket.sendShouldThrow = true
+      yield* TestClock.adjust(Duration.millis(1_000))
+      expect(controller.quality().status).toBe('disconnected')
+      expect(controller.quality().failureReason).toBe('send-failed')
+      yield* controller.close
+    }),
+  )
   it.effect('honors a custom timeout longer than the quality idle boundary', () =>
     Effect.gen(function* () {
       const socket = new FakeSocket()
@@ -305,6 +384,33 @@ describe('connection quality controller', () => {
       yield* TestClock.adjust(Duration.millis(10_000))
       expect(third.closes).toHaveLength(1)
       expect(controller.quality().reconnect.attempt).toBe(2)
+      yield* controller.close
+    }),
+  )
+  it.effect('stops after five timed-out retries', () =>
+    Effect.gen(function* () {
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        reconnectTimeoutMs: PositiveSafeIntegerSchema.make(100),
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      yield* TestClock.adjust(Duration.millis(100))
+      for (const delay of [2_000, 4_000, 8_000, 16_000, 30_000]) {
+        yield* TestClock.adjust(Duration.millis(delay))
+        yield* TestClock.adjust(Duration.millis(100))
+      }
+      expect(sockets).toHaveLength(6)
+      expect(controller.quality().reconnect.failed).toBe(true)
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(sockets).toHaveLength(6)
       yield* controller.close
     }),
   )
