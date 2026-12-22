@@ -1120,6 +1120,9 @@ const controllerObserver = (state: ControllerState, generation: number): Transpo
     wakeController(state)
   },
   pong: (nonce) => {
+    if (state.disposed || generation !== state.generation) {
+      return
+    }
     state.quality = updateConnectionQuality(state.quality, { nonce: nonNegativeSafeInteger(nonce), now: qualityNow(state), type: 'pong' })
     wakeController(state)
   },

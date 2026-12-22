@@ -237,6 +237,45 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('ignores a pong when the clock closes the controller during frame processing', () =>
+    Effect.gen(function* () {
+      const baseClock = yield* Clock.Clock
+      const holder: { controller?: ConnectionQualityController; closeOnRead: boolean } = { closeOnRead: false }
+      const clock: Clock.Clock = {
+        currentTimeMillis: baseClock.currentTimeMillis,
+        currentTimeMillisUnsafe: () => baseClock.currentTimeMillisUnsafe(),
+        currentTimeNanos: baseClock.currentTimeNanos,
+        currentTimeNanosUnsafe: () => baseClock.currentTimeNanosUnsafe(),
+        monotonicTimeNanos: baseClock.monotonicTimeNanos,
+        monotonicTimeNanosUnsafe: () => {
+          if (holder.closeOnRead && holder.controller !== undefined) {
+            holder.closeOnRead = false
+            Effect.runSync(holder.controller.close)
+          }
+          return baseClock.monotonicTimeNanosUnsafe()
+        },
+        sleep: (duration) => baseClock.sleep(duration),
+      }
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(1_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      }).pipe(Effect.provideService(Clock.Clock, clock))
+      holder.controller = controller
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      yield* TestClock.adjust(Duration.millis(1_000))
+      const before = controller.quality()
+      holder.closeOnRead = true
+      socket.emitMessage({ data: Result.getOrThrow(encodeFrame({ _tag: 'Pong', nonce: 0 })) })
+      expect(controller.quality()).toEqual(before)
+      expect(socket.closes).toHaveLength(1)
+    }),
+  )
   it.effect('does not open another socket when disposal occurs while closing the previous socket', () =>
     Effect.gen(function* () {
       const socket = new FakeSocket()
