@@ -414,6 +414,17 @@ describe('connection quality controller', () => {
   )
   it.effect('does not open another socket when disposal occurs while closing the previous socket', () =>
     Effect.gen(function* () {
+      const baseClock = yield* Clock.Clock
+      let now = 0n
+      const clock: Clock.Clock = {
+        currentTimeMillis: baseClock.currentTimeMillis,
+        currentTimeMillisUnsafe: () => baseClock.currentTimeMillisUnsafe(),
+        currentTimeNanos: baseClock.currentTimeNanos,
+        currentTimeNanosUnsafe: () => baseClock.currentTimeNanosUnsafe(),
+        monotonicTimeNanos: Effect.sync(() => now),
+        monotonicTimeNanosUnsafe: () => now,
+        sleep: (duration) => baseClock.sleep(duration),
+      }
       const socket = new FakeSocket()
       let calls = 0
       const controller = yield* makeConnectionQualityController({
@@ -425,7 +436,7 @@ describe('connection quality controller', () => {
           return socket
         },
         url: 'ws://localhost:9000',
-      })
+      }).pipe(Effect.provideService(Clock.Clock, clock))
       const closeSocket = socket.close.bind(socket)
       socket.close = (code, reason) => {
         closeSocket(code, reason)
@@ -433,7 +444,8 @@ describe('connection quality controller', () => {
       }
       socket.readyState = READY_STATE_OPEN
       socket.emitError()
-      yield* TestClock.adjust(Duration.millis(2_000))
+      now = 2_000_000_000n
+      yield* Effect.yieldNow
       yield* TestClock.adjust(Duration.millis(30_000))
       expect(calls).toBe(1)
     }),
