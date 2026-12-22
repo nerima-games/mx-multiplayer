@@ -240,7 +240,7 @@ const readWithReconnect = (
   controller: ConnectionQualityController,
   state: { stopped: boolean; polls: number; takes: number },
 ): Effect.Effect<string> => Effect.gen(function* () {
-  let previous: BrowserWebSocketTransport | undefined
+  let previous: BrowserWebSocketTransport | undefined = undefined
   while (!state.stopped && !controller.quality().reconnect.failed) {
     state.polls += 1
     const current = controller.transport()

@@ -1,6 +1,6 @@
 import { type NonNegativeSafeInteger, NonNegativeSafeIntegerSchema, type PositiveSafeInteger, PositiveSafeIntegerSchema } from './codec.js'
-import { ProtocolError, type ProtocolErrorReason, TransportError, type TransportErrorReason } from './errors.js'
 import { DISCONNECTED_MS, SLOW_DURATION_MS } from './connection-quality-thresholds.js'
+import { ProtocolError, type ProtocolErrorReason, TransportError, type TransportErrorReason } from './errors.js'
 import { Schema } from 'effect'
 
 const MAX_ATTEMPTS = 5
