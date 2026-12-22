@@ -163,6 +163,7 @@ describe('public API surface', () => {
         'ReconnectTokenDigest',
         // Transport safety and liveness
         'makeBrowserWebSocketTransport',
+        'makeConnectionQualityController',
         'validateMultiplayerUrl',
         'frameTag',
         'inspectInboundFrame',

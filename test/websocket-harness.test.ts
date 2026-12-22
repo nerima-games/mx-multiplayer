@@ -6,6 +6,7 @@ import { Duration, Effect, Queue, Result, type Scope } from 'effect'
 import * as TestClock from 'effect/testing/TestClock'
 import {
   makeBrowserWebSocketTransport,
+  makeConnectionQualityController,
   type BrowserWebSocketTransport,
 } from '../src/application/browser-transport'
 import { PositiveSafeIntegerSchema, decodeFrame, encodeFrame } from '../src/domain/codec'
@@ -362,6 +363,39 @@ const assertInboundAlreadyShutdown = (transport: BrowserWebSocketTransport): Eff
   })
 
 describe('real WebSocket transport harness', () => {
+  it.effect('measures its own heartbeat over a real socket after resume authentication', () =>
+    withWebSocketHarness((harness) => Effect.gen(function* () {
+      const socket = new WebSocket(harness.url)
+      const opened = waitForOpen(socket)
+      const controller = yield* Effect.acquireRelease(makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(1_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(30_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: harness.url,
+      }), (current) => current.close)
+      yield* Effect.promise(() => opened)
+      const peer = yield* Effect.promise(() => harness.nextPeer())
+      yield* Effect.promise(() => peer.waitForText())
+      const authenticated = waitForMessage(socket)
+      yield* Effect.promise(() => peer.sendText(JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'saved' })))
+      yield* Effect.promise(() => authenticated)
+      const heartbeat = peer.waitForText()
+      yield* TestClock.adjust(Duration.millis(1_000))
+      const message = readEnvelopeMessage((yield* Effect.promise(() => heartbeat)).text)
+      if (typeof message !== 'object' || message === null || !('nonce' in message) || typeof message.nonce !== 'number') {
+        throw new Error('heartbeat did not contain a nonce')
+      }
+      const nonce = message.nonce
+      yield* TestClock.adjust(Duration.millis(250))
+      const delivered = waitForMessage(socket)
+      yield* Effect.promise(() => peer.sendText(encodePing('Pong', nonce)))
+      yield* Effect.promise(() => delivered)
+      expect(controller.quality().rttMs).toBe(250)
+      expect(controller.quality().status).toBe('good')
+    })),
+  )
+
   it.effect('carries text over a masked client frame and reports malformed protocol data as a typed error without dropping the socket', () =>
     withWebSocketHarness((harness) => Effect.gen(function* () {
       const { peer, socket, transport } = yield* openSession(harness)

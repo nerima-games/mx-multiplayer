@@ -8,6 +8,7 @@ import {
   type UrlLike,
   type WebSocketLike,
   makeBrowserWebSocketTransport,
+  makeConnectionQualityController,
   validateMultiplayerUrl,
 } from '../src/application/browser-transport'
 import type { TransportError } from '../src/domain/errors'
@@ -233,6 +234,113 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 // makeBrowserWebSocketTransport: construction
 // ---------------------------------------------------------------------------
+
+describe('connection quality controller', () => {
+  it.effect('waits for each retry boundary and for resume authentication before reporting success', () =>
+    Effect.gen(function* () {
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      const first = sockets[0]
+      if (first === undefined) {
+        throw new Error('missing initial socket')
+      }
+      first.readyState = READY_STATE_OPEN
+      first.emitOpen()
+      first.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'saved' }) })
+      const firstInbound = controller.transport()?.inbound
+      first.emitClose({ code: 1006 })
+      expect(controller.quality().status).toBe('disconnected')
+      yield* TestClock.adjust(Duration.millis(1_999))
+      expect(sockets).toHaveLength(1)
+      yield* TestClock.adjust(Duration.millis(1))
+      expect(sockets).toHaveLength(2)
+      expect(controller.transport()?.inbound).not.toBe(firstInbound)
+      const second = sockets[1]
+      if (second === undefined) {
+        throw new Error('missing retry socket')
+      }
+      second.readyState = READY_STATE_OPEN
+      second.emitOpen()
+      expect(controller.quality().status).toBe('disconnected')
+      expect(controller.quality().reconnect.inFlight).toBe(true)
+      second.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'saved' }) })
+      expect(controller.quality().status).toBe('good')
+      expect(controller.quality().reconnect.attempt).toBe(0)
+      second.emitClose({ code: 1006 })
+      yield* controller.close
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(sockets).toHaveLength(2)
+    }),
+  )
+
+  it.effect('uses matching pong timing for unstable and disconnected boundaries', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(10_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      })
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'saved' }) })
+      yield* TestClock.adjust(Duration.millis(10_000))
+      yield* TestClock.adjust(Duration.millis(501))
+      socket.emitMessage({ data: Result.getOrThrow(encodeFrame({ _tag: 'Pong', nonce: 1 })) })
+      expect(controller.quality().rttMs).toBeUndefined()
+      socket.emitMessage({ data: Result.getOrThrow(encodeFrame({ _tag: 'Pong', nonce: 0 })) })
+      expect(controller.quality().rttMs).toBe(501)
+      yield* TestClock.adjust(Duration.millis(4_999))
+      expect(controller.quality().status).toBe('good')
+      yield* TestClock.adjust(Duration.millis(1))
+      expect(controller.quality().status).toBe('unstable')
+      yield* TestClock.adjust(Duration.millis(9_999))
+      expect(controller.quality().status).toBe('unstable')
+      yield* TestClock.adjust(Duration.millis(1))
+      expect(controller.quality().status).toBe('disconnected')
+      yield* controller.close
+    }),
+  )
+
+  it.effect('stops after five failed retries at the specified delays', () =>
+    Effect.gen(function* () {
+      let attempts = 0
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          attempts += 1
+          throw new Error('connection failed')
+        },
+        url: 'ws://localhost:9000',
+      })
+      for (const delay of [2_000, 4_000, 8_000, 16_000, 30_000]) {
+        yield* TestClock.adjust(Duration.millis(delay - 1))
+        const before = attempts
+        yield* TestClock.adjust(Duration.millis(1))
+        expect(attempts).toBe(before + 1)
+      }
+      expect(attempts).toBe(6)
+      expect(controller.quality().reconnect.failed).toBe(true)
+      yield* TestClock.adjust(Duration.millis(30_000))
+      expect(attempts).toBe(6)
+      yield* controller.close
+    }),
+  )
+})
 
 describe('makeBrowserWebSocketTransport construction', () => {
   it.effect('fails when inboundCapacity is not a positive integer (non-integer)', () =>
