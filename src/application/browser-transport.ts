@@ -50,6 +50,13 @@
  */
 import { Clock, Deferred, Duration, Effect, Queue, Result, Schema } from 'effect'
 import {
+  type ConnectionQuality,
+  ConnectionQualityMillisecondsSchema,
+  initialConnectionQuality,
+  updateConnectionQuality,
+} from '../domain/connection-quality.js'
+import { DISCONNECTED_MS, SLOW_DURATION_MS } from '../domain/connection-quality-thresholds.js'
+import {
   type NonNegativeSafeInteger,
   NonNegativeSafeIntegerSchema,
   type PositiveSafeInteger,
@@ -368,6 +375,14 @@ type SocketContext = {
   readonly inbound: Queue.Queue<WireText>
   readonly runtime: RuntimeState
   readonly socket: WebSocketLike
+  readonly observer: TransportObserver | undefined
+}
+
+type TransportObserver = {
+  readonly authenticated: () => void
+  readonly closed: (error: ProtocolError | TransportError) => void
+  readonly ping: (nonce: number) => void
+  readonly pong: (nonce: number) => void
 }
 
 const createRuntimeState = (reconnectAuth: ReconnectAuthOptions | undefined, nowNanos: bigint): RuntimeState => ({
@@ -406,6 +421,14 @@ const detachSocketListeners = (ctx: SocketContext): void => {
   ctx.socket.removeEventListener('error', handlers.handleError)
 }
 
+const notifyClosed = (ctx: SocketContext, error: TransportError): void => {
+  if (ctx.runtime.fault instanceof ProtocolError) {
+    ctx.observer?.closed(ctx.runtime.fault)
+  } else {
+    ctx.observer?.closed(error)
+  }
+}
+
 const terminateTransport = (ctx: SocketContext, error: TransportError, shutdownInbound: boolean): void => {
   if (ctx.runtime.current === 'closed') {
     return
@@ -418,7 +441,10 @@ const terminateTransport = (ctx: SocketContext, error: TransportError, shutdownI
   if (shutdownInbound) {
     Queue.shutdownUnsafe(ctx.inbound)
   }
+  notifyClosed(ctx, error)
 }
+
+
 
 const faultDetail = (fault: BrowserTransportFault): string => {
   if (fault._tag === 'ProtocolError') {
@@ -482,6 +508,7 @@ const beginConnection = (ctx: SocketContext, reconnectAuth: ReconnectAuthOptions
   ctx.runtime.current = 'open'
   if (reconnectAuth === undefined) {
     ctx.runtime.authenticated = true
+    ctx.observer?.authenticated()
     return
   }
   sendResumeRequest(ctx, reconnectAuth)
@@ -507,6 +534,7 @@ const persistResumeToken = (ctx: SocketContext, reconnectAuth: ReconnectAuthOpti
   }
   ctx.runtime.awaitingResume = false
   ctx.runtime.authenticated = true
+  ctx.observer?.authenticated()
 }
 
 const acceptResumeToken = (
@@ -642,6 +670,9 @@ const sendHeartbeatPing = (ctx: SocketContext): void => {
   ctx.runtime.nextPingNonce = (nonce + ONE) % MAX_SAFE_INTEGER_SUCCESSOR
   ctx.runtime.pendingPingNonce = nonce
   sendInternalMessage(ctx, { _tag: 'Ping', nonce })
+  if (ctx.runtime.current === 'open' && ctx.socket.readyState === WEBSOCKET_OPEN_READY_STATE) {
+    ctx.observer?.ping(nonce)
+  }
 }
 
 const heartbeatLoop = (ctx: SocketContext, heartbeatIntervalMs: number): Effect.Effect<void> =>
@@ -751,6 +782,11 @@ const clearPendingHeartbeat = (ctx: SocketContext, nonce: number): void => {
   }
 }
 
+const receivePong = (ctx: SocketContext, nonce: number): void => {
+  clearPendingHeartbeat(ctx, nonce)
+  ctx.observer?.pong(nonce)
+}
+
 const consumeLivenessMessage = (ctx: SocketContext, decoded: ReturnType<typeof decodeFrame>): boolean => {
   if (Result.isFailure(decoded)) {
     return false
@@ -761,11 +797,13 @@ const consumeLivenessMessage = (ctx: SocketContext, decoded: ReturnType<typeof d
     return true
   }
   if (decoded.success._tag === 'Pong') {
-    clearPendingHeartbeat(ctx, decoded.success.nonce)
+    receivePong(ctx, decoded.success.nonce)
     return true
   }
   return false
 }
+
+
 
 const decodeInboundFrame = (ctx: SocketContext, frame: string): ReturnType<typeof decodeFrame> | undefined => {
   const decoded = decodeFrame(frame)
@@ -895,6 +933,7 @@ const makeClose = (ctx: SocketContext): Effect.Effect<void> =>
     ctx.runtime.disposed = true
     const shouldCloseSocket = shouldCloseReadyState(ctx.socket.readyState)
     terminateTransport(ctx, new TransportError({ detail: 'websocket transport disposed locally', reason: 'closed' }), true)
+    Queue.shutdownUnsafe(ctx.inbound)
     if (shouldCloseSocket) {
       ctx.socket.close(NORMAL_CLOSURE_CODE, 'transport disposed')
     }
@@ -960,16 +999,9 @@ const validateBrowserTransportConfig = (options: BrowserWebSocketTransportOption
     return capacity
   })
 
-/**
- * A `TransportPort` implementation over a real WebSocket.
- *
- * `inbound` carries raw `WireText` after bounded codec preflight. Ping/Pong are
- * consumed for transport liveness; other protocol failures remain visible to
- * `receiveMessage`. A `reconnectAuth` option gates ordinary sends behind a
- * `PlayerResume` / `PlayerResumeAccepted` handshake completing first.
- */
-export const makeBrowserWebSocketTransport = (
+const makeObservedBrowserWebSocketTransport = (
   options: BrowserWebSocketTransportOptions,
+  observer: TransportObserver | undefined,
 ): Effect.Effect<BrowserWebSocketTransport, TransportError> =>
   Effect.gen(function* () {
     const capacity = yield* validateBrowserTransportConfig(options)
@@ -985,8 +1017,252 @@ export const makeBrowserWebSocketTransport = (
       inboundAccounting: { frameBytes: [], queuedBytes: 0 },
       inboundCapacity: capacity,
       livenessStarted,
+      observer,
       runtime: createRuntimeState(options.reconnectAuth, clock.monotonicTimeNanosUnsafe()),
       socket,
     }
     return yield* startTransport(ctx, options)
   })
+
+/**
+ * A `TransportPort` implementation over a real WebSocket.
+ *
+ * `inbound` carries raw `WireText` after bounded codec preflight. Ping/Pong are
+ * consumed for transport liveness; other protocol failures remain visible to
+ * `receiveMessage`. A `reconnectAuth` option gates ordinary sends behind a
+ * `PlayerResume` / `PlayerResumeAccepted` handshake completing first.
+ */
+export const makeBrowserWebSocketTransport = (
+  options: BrowserWebSocketTransportOptions,
+): Effect.Effect<BrowserWebSocketTransport, TransportError> => makeObservedBrowserWebSocketTransport(options, undefined)
+
+/** Controls one local connection. Supervise each inbound take in a child fiber. After interruption, wait between polls until transport() returns a different object; stop on reconnect.failed or a caller-provided close signal. */
+export type ConnectionQualityController = {
+  readonly close: Effect.Effect<void>
+  readonly quality: () => ConnectionQuality
+  readonly transport: () => BrowserWebSocketTransport | undefined
+}
+
+/** The controller rejects heartbeatIntervalMs above 10,000 ms. */
+export type ConnectionQualityControllerOptions = BrowserWebSocketTransportOptions & {
+  readonly reconnectAuth: ReconnectAuthOptions
+  readonly reconnectTimeoutMs?: PositiveSafeInteger
+}
+
+const DEFAULT_RECONNECT_TIMEOUT_MS = 10_000
+const MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS = 10_000
+
+type ControllerState = {
+  readonly clock: Clock.Clock
+  readonly options: ConnectionQualityControllerOptions
+  quality: ConnectionQuality
+  transport: BrowserWebSocketTransport | undefined
+  signal: Deferred.Deferred<void>
+  retryAt: number | undefined
+  attemptDeadline: number | undefined
+  generation: number
+  disposed: boolean
+}
+
+const controllerNow = (state: ControllerState): number =>
+  Number(state.clock.monotonicTimeNanosUnsafe()) / NANOSECONDS_PER_MILLISECOND
+
+const qualityNow = (state: ControllerState): typeof ConnectionQualityMillisecondsSchema.Type =>
+  ConnectionQualityMillisecondsSchema.make(controllerNow(state))
+
+const wakeController = (state: ControllerState): void => {
+  Deferred.doneUnsafe(state.signal, Effect.void)
+}
+
+const controllerClosed = (state: ControllerState, error: ProtocolError | TransportError): void => {
+  if (state.disposed) {
+    return
+  }
+  state.quality = updateConnectionQuality(state.quality, { now: qualityNow(state), reason: error, type: 'close' })
+  const delay = state.quality.reconnect.nextDelayMs
+  state.retryAt = undefined
+  state.attemptDeadline = undefined
+  if (delay !== undefined) {
+    state.retryAt = controllerNow(state) + delay
+  }
+  wakeController(state)
+}
+
+const authenticatedQuality = (state: ControllerState): ConnectionQuality => {
+  const now = qualityNow(state)
+  if (state.quality.reconnect.inFlight) {
+    return updateConnectionQuality(state.quality, { now, type: 'reconnected' })
+  }
+  return initialConnectionQuality(now)
+}
+
+const controllerAuthenticated = (state: ControllerState, generation: number): void => {
+  if (state.disposed || generation !== state.generation) {
+    return
+  }
+  if (state.attemptDeadline !== undefined && controllerNow(state) >= state.attemptDeadline) {
+    wakeController(state)
+    return
+  }
+  state.attemptDeadline = undefined
+  state.quality = authenticatedQuality(state)
+  wakeController(state)
+}
+
+const controllerObserver = (state: ControllerState, generation: number): TransportObserver => ({
+  authenticated: () => controllerAuthenticated(state, generation),
+  closed: (error) => {
+    if (state.disposed || generation !== state.generation) {
+      return
+    }
+    controllerClosed(state, error)
+  },
+  ping: (nonce) => {
+    state.quality = updateConnectionQuality(state.quality, { nonce: nonNegativeSafeInteger(nonce), now: qualityNow(state), type: 'ping' })
+    wakeController(state)
+  },
+  pong: (nonce) => {
+    if (state.disposed || generation !== state.generation) {
+      return
+    }
+    state.quality = updateConnectionQuality(state.quality, { nonce: nonNegativeSafeInteger(nonce), now: qualityNow(state), type: 'pong' })
+    wakeController(state)
+  },
+})
+
+const controllerDeadline = (state: ControllerState): number | undefined => {
+  if (state.attemptDeadline !== undefined) {
+    return state.attemptDeadline
+  }
+  if (state.quality.status === 'disconnected') {
+    return state.retryAt
+  }
+  const disconnectedAt = state.quality.lastResponseAt + DISCONNECTED_MS
+  const { slowSince } = state.quality
+  if (slowSince !== undefined && state.quality.status === 'good') {
+    return Math.min(disconnectedAt, slowSince + SLOW_DURATION_MS)
+  }
+  return disconnectedAt
+}
+
+const closePreviousTransport = (state: ControllerState): Effect.Effect<void> => Effect.gen(function* () {
+  const oldTransport = state.transport
+  state.transport = undefined
+  state.generation += ONE
+  if (oldTransport !== undefined) {
+    yield* oldTransport.close
+  }
+})
+
+const controllerConnect = (state: ControllerState): Effect.Effect<void> => Effect.gen(function* () {
+  yield* closePreviousTransport(state)
+  if (state.disposed) {
+    return
+  }
+  const result = yield* Effect.result(makeObservedBrowserWebSocketTransport(state.options, controllerObserver(state, state.generation)))
+  if (Result.isFailure(result)) {
+    controllerClosed(state, result.failure)
+    return
+  }
+  state.transport = result.success
+  if (state.disposed) {
+    yield* result.success.close
+  }
+})
+
+
+
+const controllerTick = (state: ControllerState, now: ReturnType<typeof qualityNow>): Effect.Effect<void> => Effect.gen(function* () {
+  if (state.quality.status !== 'disconnected') {
+    state.quality = updateConnectionQuality(state.quality, { now, type: 'tick' })
+    if (state.quality.status === 'disconnected' && state.transport !== undefined) {
+      yield* state.transport.close
+    }
+  }
+})
+
+const controllerExpireAttempt = (state: ControllerState): Effect.Effect<void> => Effect.gen(function* () {
+  yield* closePreviousTransport(state)
+  controllerClosed(state, new TransportError({ detail: 'websocket reconnect timed out', reason: 'not-connected' }))
+})
+
+const controllerAdvance = (state: ControllerState, now: ReturnType<typeof qualityNow>): Effect.Effect<void> => Effect.gen(function* () {
+  if (state.retryAt !== undefined && now >= state.retryAt) {
+    state.retryAt = undefined
+    state.quality = updateConnectionQuality(state.quality, { now, type: 'retry' })
+    state.attemptDeadline = now + (state.options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS)
+    yield* controllerConnect(state)
+  } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
+    yield* controllerExpireAttempt(state)
+  } else if (state.attemptDeadline === undefined && state.quality.status === 'disconnected' && state.transport !== undefined) {
+    yield* state.transport.close
+  } else {
+    yield* controllerTick(state, now)
+  }
+})
+
+const controllerLoop = (state: ControllerState): Effect.Effect<void> => Effect.suspend(() => {
+  if (state.disposed) {
+    return Effect.void
+  }
+  const deadline = controllerDeadline(state)
+  let wait = Deferred.await(state.signal)
+  if (deadline !== undefined) {
+    wait = Effect.raceFirst(wait, Effect.sleep(Duration.millis(Math.max(ZERO, deadline - controllerNow(state)))))
+  }
+  return Effect.flatMap(Effect.flatMap(wait, () => Effect.gen(function* () {
+    state.signal = yield* Deferred.make<void>()
+    if (state.disposed) {
+      return
+    }
+    yield* controllerAdvance(state, qualityNow(state))
+  })), () => controllerLoop(state))
+})
+
+
+
+const validateControllerConfig = (options: ConnectionQualityControllerOptions): Effect.Effect<void, TransportError> => Effect.gen(function* () {
+  yield* validateBrowserTransportConfig(options)
+  if (options.heartbeatIntervalMs > MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS) {
+    return yield* Effect.fail(new TransportError({ detail: `heartbeatIntervalMs must not exceed ${MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS}`, reason: 'not-connected' }))
+  }
+  const error = validatePositiveConfig('reconnectTimeoutMs', options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS)
+  if (error !== undefined) {
+    return yield* Effect.fail(error)
+  }
+})
+
+/** Reconnects after a failure and reports success only after resume authentication. */
+export const makeConnectionQualityController = (
+  options: ConnectionQualityControllerOptions,
+): Effect.Effect<ConnectionQualityController, TransportError> => Effect.gen(function* () {
+  yield* validateControllerConfig(options)
+  const clock = yield* Clock.Clock
+  const signal = yield* Deferred.make<void>()
+  const now = ConnectionQualityMillisecondsSchema.make(Number(clock.monotonicTimeNanosUnsafe()) / NANOSECONDS_PER_MILLISECOND)
+  const state: ControllerState = {
+    attemptDeadline: now + (options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS),
+    clock,
+    disposed: false,
+    generation: ZERO,
+    options,
+    quality: initialConnectionQuality(now),
+    retryAt: undefined,
+    signal,
+    transport: undefined,
+  }
+  yield* controllerConnect(state)
+  yield* Effect.forkDetach(Effect.provideService(controllerLoop(state), Clock.Clock, clock))
+  return {
+    close: Effect.gen(function* () {
+      state.disposed = true
+      wakeController(state)
+      const { transport } = state
+      if (transport !== undefined) {
+        yield* transport.close
+      }
+    }),
+    quality: () => state.quality,
+    transport: () => state.transport,
+  }
+})
