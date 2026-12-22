@@ -240,22 +240,23 @@ describe('connection quality controller', () => {
   it.effect('ignores authentication when token storage closes the controller', () =>
     Effect.gen(function* () {
       const socket = new FakeSocket()
-      let controller: ConnectionQualityController | undefined
-      controller = yield* makeConnectionQualityController({
+      const holder: { controller?: ConnectionQualityController } = {}
+      const controller = yield* makeConnectionQualityController({
         heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
         idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
         reconnectAuth: {
           loadToken: () => 'saved',
           playerId: 'alice',
           saveToken: () => {
-            if (controller !== undefined) {
-              Effect.runSync(controller.close)
+            if (holder.controller !== undefined) {
+              Effect.runSync(holder.controller.close)
             }
           },
         },
         socketFactory: () => socket,
         url: 'ws://localhost:9000',
       })
+      holder.controller = controller
       socket.readyState = READY_STATE_OPEN
       socket.emitOpen()
       socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
