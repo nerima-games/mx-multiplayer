@@ -1045,6 +1045,7 @@ export type ConnectionQualityController = {
 
 export type ConnectionQualityControllerOptions = BrowserWebSocketTransportOptions & {
   readonly reconnectAuth: ReconnectAuthOptions
+  readonly reconnectTimeoutMs?: number
 }
 
 type ControllerState = {
@@ -1054,6 +1055,7 @@ type ControllerState = {
   transport: BrowserWebSocketTransport | undefined
   signal: Deferred.Deferred<void>
   retryAt: number | undefined
+  attemptDeadline: number | undefined
   generation: number
   disposed: boolean
 }
@@ -1075,6 +1077,7 @@ const controllerClosed = (state: ControllerState, error: ProtocolError | Transpo
   state.quality = updateConnectionQuality(state.quality, { now: qualityNow(state), reason: error, type: 'close' })
   const delay = state.quality.reconnect.nextDelayMs
   state.retryAt = undefined
+  state.attemptDeadline = undefined
   if (delay !== undefined) {
     state.retryAt = controllerNow(state) + delay
   }
@@ -1087,6 +1090,7 @@ const controllerObserver = (state: ControllerState, generation: number): Transpo
       return
     }
     const now = qualityNow(state)
+    state.attemptDeadline = undefined
     if (state.quality.reconnect.inFlight) {
       state.quality = updateConnectionQuality(state.quality, { now, type: 'reconnected' })
     } else {
@@ -1118,9 +1122,9 @@ const controllerObserver = (state: ControllerState, generation: number): Transpo
 
 const controllerDeadline = (state: ControllerState): number | undefined => {
   if (state.quality.status === 'disconnected') {
-    return state.retryAt
+    return state.retryAt ?? state.attemptDeadline
   }
-  const disconnectedAt = state.quality.lastResponseAt + QUALITY_DISCONNECTED_MS
+  const disconnectedAt = Math.min(state.quality.lastResponseAt + QUALITY_DISCONNECTED_MS, state.attemptDeadline ?? Infinity)
   const { slowSince } = state.quality
   if (slowSince !== undefined && state.quality.status === 'good') {
     return Math.min(disconnectedAt, slowSince + QUALITY_SLOW_DURATION_MS)
@@ -1182,7 +1186,11 @@ const controllerLoop = (state: ControllerState): Effect.Effect<void> => Effect.s
     if (state.retryAt !== undefined && now >= state.retryAt) {
       state.retryAt = undefined
       state.quality = updateConnectionQuality(state.quality, { now, type: 'retry' })
+      state.attemptDeadline = now + (state.options.reconnectTimeoutMs ?? 10_000)
       yield* controllerConnect(state)
+    } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
+      yield* closePreviousTransport(state)
+      controllerClosed(state, new TransportError({ detail: 'websocket reconnect timed out', reason: 'not-connected' }))
     } else {
       yield* controllerTick(state, now)
     }
@@ -1197,11 +1205,16 @@ export const makeConnectionQualityController = (
   options: ConnectionQualityControllerOptions,
 ): Effect.Effect<ConnectionQualityController, TransportError> => Effect.gen(function* () {
   yield* validateBrowserTransportConfig(options)
+  const timeoutError = validatePositiveConfig('reconnectTimeoutMs', options.reconnectTimeoutMs ?? 10_000)
+  if (timeoutError !== undefined) {
+    return yield* Effect.fail(timeoutError)
+  }
   const clock = yield* Clock.Clock
   const signal = yield* Deferred.make<void>()
   const now = ConnectionQualityMillisecondsSchema.make(Number(clock.monotonicTimeNanosUnsafe()) / NANOSECONDS_PER_MILLISECOND)
   const state: ControllerState = {
     clock,
+    attemptDeadline: Number(clock.monotonicTimeNanosUnsafe()) / NANOSECONDS_PER_MILLISECOND + (options.reconnectTimeoutMs ?? 10_000),
     disposed: false,
     generation: ZERO,
     options,

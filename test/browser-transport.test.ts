@@ -236,6 +236,19 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('rejects an invalid reconnect timeout', () =>
+    Effect.gen(function* () {
+      const result = yield* Effect.result(makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        reconnectTimeoutMs: 0,
+        socketFactory: () => new FakeSocket(),
+        url: 'ws://localhost:9000',
+      }))
+      expect(Result.isFailure(result)).toBe(true)
+    }),
+  )
   it.effect('times out stalled reconnect attempts before and after socket open', () =>
     Effect.gen(function* () {
       const sockets: FakeSocket[] = []
