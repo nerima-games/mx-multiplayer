@@ -52,6 +52,8 @@ import { Clock, Deferred, Duration, Effect, Queue, Result, Schema } from 'effect
 import {
   type ConnectionQuality,
   ConnectionQualityMillisecondsSchema,
+  DISCONNECTED_MS,
+  SLOW_DURATION_MS,
   initialConnectionQuality,
   updateConnectionQuality,
 } from '../domain/connection-quality.js'
@@ -86,8 +88,6 @@ const ZERO_NANOS = 0n
 const NANOSECONDS_PER_SECOND = 1_000_000_000
 const NANOSECONDS_PER_MILLISECOND = 1_000_000
 const MAX_SAFE_INTEGER_SUCCESSOR = Number.MAX_SAFE_INTEGER + ONE
-const QUALITY_SLOW_DURATION_MS = 5_000
-const QUALITY_DISCONNECTED_MS = 15_000
 
 type InboundQueueAccounting = { readonly frameBytes: Array<number>; queuedBytes: number }
 
@@ -934,6 +934,7 @@ const makeClose = (ctx: SocketContext): Effect.Effect<void> =>
     ctx.runtime.disposed = true
     const shouldCloseSocket = shouldCloseReadyState(ctx.socket.readyState)
     terminateTransport(ctx, new TransportError({ detail: 'websocket transport disposed locally', reason: 'closed' }), true)
+    Queue.shutdownUnsafe(ctx.inbound)
     if (shouldCloseSocket) {
       ctx.socket.close(NORMAL_CLOSURE_CODE, 'transport disposed')
     }
@@ -1036,7 +1037,7 @@ export const makeBrowserWebSocketTransport = (
   options: BrowserWebSocketTransportOptions,
 ): Effect.Effect<BrowserWebSocketTransport, TransportError> => makeObservedBrowserWebSocketTransport(options, undefined)
 
-/** Controls one local connection; each transport owns its own inbound queue. */
+/** Controls one local connection. A replaced inbound queue is shut down; supervise each take in a child fiber and obtain the current transport's queue after interruption. */
 export type ConnectionQualityController = {
   readonly close: Effect.Effect<void>
   readonly quality: () => ConnectionQuality
@@ -1049,6 +1050,7 @@ export type ConnectionQualityControllerOptions = BrowserWebSocketTransportOption
 }
 
 const DEFAULT_RECONNECT_TIMEOUT_MS = 10_000
+const MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS = 10_000
 
 type ControllerState = {
   readonly clock: Clock.Clock
@@ -1135,10 +1137,10 @@ const controllerDeadline = (state: ControllerState): number | undefined => {
   if (state.quality.status === 'disconnected') {
     return state.retryAt
   }
-  const disconnectedAt = state.quality.lastResponseAt + QUALITY_DISCONNECTED_MS
+  const disconnectedAt = state.quality.lastResponseAt + DISCONNECTED_MS
   const { slowSince } = state.quality
   if (slowSince !== undefined && state.quality.status === 'good') {
-    return Math.min(disconnectedAt, slowSince + QUALITY_SLOW_DURATION_MS)
+    return Math.min(disconnectedAt, slowSince + SLOW_DURATION_MS)
   }
   return disconnectedAt
 }
@@ -1192,6 +1194,8 @@ const controllerAdvance = (state: ControllerState, now: ReturnType<typeof qualit
     yield* controllerConnect(state)
   } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
     yield* controllerExpireAttempt(state)
+  } else if (state.quality.status === 'disconnected' && state.transport !== undefined) {
+    yield* state.transport.close
   } else {
     yield* controllerTick(state, now)
   }
@@ -1206,20 +1210,22 @@ const controllerLoop = (state: ControllerState): Effect.Effect<void> => Effect.s
   if (deadline !== undefined) {
     wait = Effect.raceFirst(wait, Effect.sleep(Duration.millis(Math.max(ZERO, deadline - controllerNow(state)))))
   }
-  return Effect.flatMap(wait, () => Effect.gen(function* () {
+  return Effect.flatMap(Effect.flatMap(wait, () => Effect.gen(function* () {
     state.signal = yield* Deferred.make<void>()
     if (state.disposed) {
       return
     }
     yield* controllerAdvance(state, qualityNow(state))
-    return yield* controllerLoop(state)
-  }))
+  })), () => controllerLoop(state))
 })
 
 
 
 const validateControllerConfig = (options: ConnectionQualityControllerOptions): Effect.Effect<void, TransportError> => Effect.gen(function* () {
   yield* validateBrowserTransportConfig(options)
+  if (options.heartbeatIntervalMs > MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS) {
+    return yield* Effect.fail(new TransportError({ detail: `heartbeatIntervalMs must not exceed ${MAX_CONTROLLER_HEARTBEAT_INTERVAL_MS}`, reason: 'not-connected' }))
+  }
   const error = validatePositiveConfig('reconnectTimeoutMs', options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS)
   if (error !== undefined) {
     return yield* Effect.fail(error)
@@ -1251,8 +1257,9 @@ export const makeConnectionQualityController = (
     close: Effect.gen(function* () {
       state.disposed = true
       wakeController(state)
-      if (state.transport !== undefined) {
-        yield* state.transport.close
+      const transport = state.transport
+      if (transport !== undefined) {
+        yield* transport.close
       }
     }),
     quality: () => state.quality,
