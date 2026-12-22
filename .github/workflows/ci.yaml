@@ -10,12 +10,14 @@ on:
   schedule:
     - cron: "17 3 * * *"
 
-# A running run is never cancelled, but a run waiting in the same group is
+# A newer push to a pull request cancels its running run. No other running run
+# is cancelled, but a run waiting in the same group is
 # replaced by a newer one, and push and schedule runs share the group. The
 # newest main run always runs, which is the one the status site compares with
 # the head of main (docs/ux/55 §3.2 of mc-compose).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
