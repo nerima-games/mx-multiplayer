@@ -1086,24 +1086,23 @@ const controllerClosed = (state: ControllerState, error: ProtocolError | Transpo
   wakeController(state)
 }
 
-const controllerObserver = (state: ControllerState, generation: number): TransportObserver => ({
-  authenticated: () => {
-    if (state.disposed || generation !== state.generation) {
-      return
-    }
-    if (state.attemptDeadline !== undefined && controllerNow(state) >= state.attemptDeadline) {
-      wakeController(state)
-      return
-    }
-    const now = qualityNow(state)
-    state.attemptDeadline = undefined
-    if (state.quality.reconnect.inFlight) {
-      state.quality = updateConnectionQuality(state.quality, { now, type: 'reconnected' })
-    } else {
-      state.quality = initialConnectionQuality(now)
-    }
+const controllerAuthenticated = (state: ControllerState, generation: number): void => {
+  if (state.disposed || generation !== state.generation) {
+    return
+  }
+  if (state.attemptDeadline !== undefined && controllerNow(state) >= state.attemptDeadline) {
     wakeController(state)
-  },
+    return
+  }
+  state.attemptDeadline = undefined
+  state.quality = state.quality.reconnect.inFlight
+    ? updateConnectionQuality(state.quality, { now: qualityNow(state), type: 'reconnected' })
+    : initialConnectionQuality(qualityNow(state))
+  wakeController(state)
+}
+
+const controllerObserver = (state: ControllerState, generation: number): TransportObserver => ({
+  authenticated: () => controllerAuthenticated(state, generation),
   closed: (error) => {
     if (state.disposed || generation !== state.generation) {
       return
@@ -1182,6 +1181,19 @@ const controllerExpireAttempt = (state: ControllerState): Effect.Effect<void> =>
   controllerClosed(state, new TransportError({ detail: 'websocket reconnect timed out', reason: 'not-connected' }))
 })
 
+const controllerAdvance = (state: ControllerState, now: ReturnType<typeof qualityNow>): Effect.Effect<void> => Effect.gen(function* () {
+  if (state.retryAt !== undefined && now >= state.retryAt) {
+    state.retryAt = undefined
+    state.quality = updateConnectionQuality(state.quality, { now, type: 'retry' })
+    state.attemptDeadline = now + (state.options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS)
+    yield* controllerConnect(state)
+  } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
+    yield* controllerExpireAttempt(state)
+  } else {
+    yield* controllerTick(state, now)
+  }
+})
+
 const controllerLoop = (state: ControllerState): Effect.Effect<void> => Effect.suspend(() => {
   if (state.disposed) {
     return Effect.void
@@ -1196,17 +1208,7 @@ const controllerLoop = (state: ControllerState): Effect.Effect<void> => Effect.s
     if (state.disposed) {
       return
     }
-    const now = qualityNow(state)
-    if (state.retryAt !== undefined && now >= state.retryAt) {
-      state.retryAt = undefined
-      state.quality = updateConnectionQuality(state.quality, { now, type: 'retry' })
-      state.attemptDeadline = now + (state.options.reconnectTimeoutMs ?? DEFAULT_RECONNECT_TIMEOUT_MS)
-      yield* controllerConnect(state)
-    } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
-      yield* controllerExpireAttempt(state)
-    } else {
-      yield* controllerTick(state, now)
-    }
+    yield* controllerAdvance(state, qualityNow(state))
     return yield* controllerLoop(state)
   }))
 })
