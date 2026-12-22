@@ -1116,16 +1116,10 @@ const controllerObserver = (state: ControllerState, generation: number): Transpo
     controllerClosed(state, error)
   },
   ping: (nonce) => {
-    if (state.disposed || generation !== state.generation) {
-      return
-    }
     state.quality = updateConnectionQuality(state.quality, { nonce: nonNegativeSafeInteger(nonce), now: qualityNow(state), type: 'ping' })
     wakeController(state)
   },
   pong: (nonce) => {
-    if (state.disposed || generation !== state.generation) {
-      return
-    }
     state.quality = updateConnectionQuality(state.quality, { nonce: nonNegativeSafeInteger(nonce), now: qualityNow(state), type: 'pong' })
     wakeController(state)
   },
