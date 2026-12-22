@@ -236,16 +236,35 @@ describe('validateMultiplayerUrl', () => {
 // ---------------------------------------------------------------------------
 
 describe('connection quality controller', () => {
+  it.effect('honors a custom timeout longer than the quality idle boundary', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        reconnectTimeoutMs: PositiveSafeIntegerSchema.make(20_000),
+        socketFactory: () => socket,
+        url: 'ws://localhost:9000',
+      })
+      yield* TestClock.adjust(Duration.millis(19_999))
+      expect(socket.closes).toHaveLength(0)
+      yield* TestClock.adjust(Duration.millis(1))
+      expect(socket.closes).toHaveLength(1)
+      expect(controller.quality().status).toBe('disconnected')
+      yield* controller.close
+    }),
+  )
   it.effect('rejects an invalid reconnect timeout', () =>
     Effect.gen(function* () {
-      const result = yield* Effect.result(makeConnectionQualityController({
+      const result = yield* Effect.result(Reflect.apply(makeConnectionQualityController, undefined, [{
         heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
         idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
         reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
         reconnectTimeoutMs: 0,
         socketFactory: () => new FakeSocket(),
         url: 'ws://localhost:9000',
-      }))
+      }]))
       expect(Result.isFailure(result)).toBe(true)
     }),
   )
@@ -264,11 +283,15 @@ describe('connection quality controller', () => {
         url: 'ws://localhost:9000',
       })
       const first = sockets[0]
-      if (first === undefined) throw new Error('missing initial socket')
+      if (first === undefined) {
+        throw new Error('missing initial socket')
+      }
       first.emitClose({ code: 1006 })
       yield* TestClock.adjust(Duration.millis(2_000))
       const second = sockets[1]
-      if (second === undefined) throw new Error('missing retry socket')
+      if (second === undefined) {
+        throw new Error('missing retry socket')
+      }
       yield* TestClock.adjust(Duration.millis(9_999))
       expect(second.closes).toHaveLength(0)
       yield* TestClock.adjust(Duration.millis(1))
@@ -276,7 +299,9 @@ describe('connection quality controller', () => {
       expect(controller.quality().status).toBe('disconnected')
       yield* TestClock.adjust(Duration.millis(4_000))
       const third = sockets[2]
-      if (third === undefined) throw new Error('missing second retry socket')
+      if (third === undefined) {
+        throw new Error('missing second retry socket')
+      }
       third.readyState = READY_STATE_OPEN
       third.emitOpen()
       yield* TestClock.adjust(Duration.millis(10_000))
