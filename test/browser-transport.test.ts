@@ -255,19 +255,17 @@ describe('connection quality controller', () => {
       yield* controller.close
     }),
   )
-  it.effect('rejects an invalid reconnect timeout', () =>
-    Effect.gen(function* () {
-      const result = yield* Effect.result(Reflect.apply(makeConnectionQualityController, undefined, [{
-        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(30_000),
-        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
-        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
-        reconnectTimeoutMs: 0,
-        socketFactory: () => new FakeSocket(),
-        url: 'ws://localhost:9000',
-      }]))
-      expect(Result.isFailure(result)).toBe(true)
-    }),
-  )
+  it('rejects an invalid reconnect timeout', async () => {
+    const result = Reflect.apply(makeConnectionQualityController, undefined, [{
+      heartbeatIntervalMs: TEST_HEARTBEAT_INTERVAL_MS,
+      idleTimeoutMs: TEST_IDLE_TIMEOUT_MS,
+      reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+      reconnectTimeoutMs: 0,
+      socketFactory: () => new FakeSocket(),
+      url: 'ws://localhost:9000',
+    }])
+    await expect(Effect.runPromise(result)).rejects.toMatchObject({ reason: 'not-connected' })
+  })
   it.effect('times out stalled reconnect attempts before and after socket open', () =>
     Effect.gen(function* () {
       const sockets: FakeSocket[] = []
