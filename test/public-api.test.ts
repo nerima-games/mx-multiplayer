@@ -133,6 +133,10 @@ type NewPublicTypes = {
 }
 
 describe('public API surface', () => {
+  it('keeps connection quality thresholds internal', () => {
+    expect(Object.keys(multiplayer)).not.toContain('DISCONNECTED_MS')
+    expect(Object.keys(multiplayer)).not.toContain('SLOW_DURATION_MS')
+  })
   // The barrel is what mc-compose imports. A re-export dropped here is
   // Invisible to every other test in this repository but breaks the composition
   // Repository, so it is pinned explicitly.

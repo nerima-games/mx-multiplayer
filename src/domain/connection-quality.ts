@@ -1,5 +1,6 @@
 import { type NonNegativeSafeInteger, NonNegativeSafeIntegerSchema, type PositiveSafeInteger, PositiveSafeIntegerSchema } from './codec.js'
 import { ProtocolError, type ProtocolErrorReason, TransportError, type TransportErrorReason } from './errors.js'
+import { DISCONNECTED_MS, SLOW_DURATION_MS } from './connection-quality-thresholds.js'
 import { Schema } from 'effect'
 
 const MAX_ATTEMPTS = 5
@@ -41,8 +42,6 @@ export type ConnectionQualityEvent =
 const ZERO_SAFE_INTEGER = nonNegativeSafeInteger(ZERO)
 const ONE_SAFE_INTEGER = nonNegativeSafeInteger(ONE)
 const SLOW_RTT_MS = 500
-export const SLOW_DURATION_MS = 5_000
-export const DISCONNECTED_MS = 15_000
 const FIRST_DELAY_MS = 2_000
 const SECOND_DELAY_MS = 4_000
 const THIRD_DELAY_MS = 8_000

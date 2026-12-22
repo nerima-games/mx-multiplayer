@@ -236,7 +236,151 @@ describe('validateMultiplayerUrl', () => {
 // makeBrowserWebSocketTransport: construction
 // ---------------------------------------------------------------------------
 
+const readWithReconnect = (
+  controller: ConnectionQualityController,
+  state: { stopped: boolean; polls: number; takes: number },
+): Effect.Effect<string> => Effect.gen(function* () {
+  let previous: BrowserWebSocketTransport | undefined
+  while (!state.stopped && !controller.quality().reconnect.failed) {
+    state.polls += 1
+    const current = controller.transport()
+    if (current === undefined || current === previous) {
+      yield* Effect.sleep(Duration.millis(100))
+      continue
+    }
+    state.takes += 1
+    const take = yield* Effect.forkChild(Queue.take(current.inbound))
+    const result = yield* Fiber.await(take)
+    if (result._tag === 'Success') {
+      return result.value
+    }
+    previous = current
+  }
+  return 'stopped'
+})
+
 describe('connection quality controller', () => {
+  it.effect('keeps a reconnect socket open when pong wakes the controller before authentication', () =>
+    Effect.gen(function* () {
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(10_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      const first = sockets[0]
+      if (first === undefined) {
+        throw new Error('missing initial socket')
+      }
+      first.emitError()
+      yield* TestClock.adjust(Duration.millis(2_000))
+      const second = sockets[1]
+      if (second === undefined) {
+        throw new Error('missing retry socket')
+      }
+      second.readyState = READY_STATE_OPEN
+      second.emitOpen()
+      second.emitMessage({ data: Result.getOrThrow(encodeFrame({ _tag: 'Pong', nonce: 0 })) })
+      yield* Effect.yieldNow
+      yield* Effect.yieldNow
+      expect(second.closes).toHaveLength(0)
+      expect(controller.quality().reconnect.inFlight).toBe(true)
+      second.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      expect(controller.quality().status).toBe('good')
+      yield* controller.close
+    }),
+  )
+  it.effect('waits after interruption, reads the replacement, and stops on close', () =>
+    Effect.gen(function* () {
+      const sockets: FakeSocket[] = []
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(10_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      const first = sockets[0]
+      if (first === undefined) {
+        throw new Error('missing initial socket')
+      }
+      first.readyState = READY_STATE_OPEN
+      first.emitOpen()
+      first.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      const state = { polls: 0, stopped: false, takes: 0 }
+      const reader = yield* Effect.forkChild(readWithReconnect(controller, state))
+      yield* Effect.yieldNow
+      first.emitError()
+      for (let i = 0; i < 20; i += 1) {
+        yield* Effect.yieldNow
+      }
+      const polls = state.polls
+      for (let i = 0; i < 20; i += 1) {
+        yield* Effect.yieldNow
+      }
+      expect(state.polls).toBe(polls)
+      expect(state.takes).toBe(1)
+      yield* TestClock.adjust(Duration.millis(2_100))
+      const second = sockets[1]
+      if (second === undefined) {
+        throw new Error('missing replacement socket')
+      }
+      second.readyState = READY_STATE_OPEN
+      second.emitOpen()
+      second.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      second.emitMessage({ data: 'replacement frame' })
+      expect(yield* Fiber.join(reader)).toBe('replacement frame')
+      const next = yield* Effect.forkChild(readWithReconnect(controller, state))
+      yield* Effect.yieldNow
+      state.stopped = true
+      yield* controller.close
+      expect(yield* Fiber.join(next)).toBe('stopped')
+    }),
+  )
+
+  it.effect('stops the reader after all reconnect attempts fail', () =>
+    Effect.gen(function* () {
+      const socket = new FakeSocket()
+      let calls = 0
+      const controller = yield* makeConnectionQualityController({
+        heartbeatIntervalMs: PositiveSafeIntegerSchema.make(10_000),
+        idleTimeoutMs: PositiveSafeIntegerSchema.make(120_000),
+        reconnectAuth: { loadToken: () => 'saved', playerId: 'alice', saveToken: () => undefined },
+        socketFactory: () => {
+          calls += 1
+          if (calls > 1) {
+            throw new Error('connection failed')
+          }
+          return socket
+        },
+        url: 'ws://localhost:9000',
+      })
+      socket.readyState = READY_STATE_OPEN
+      socket.emitOpen()
+      socket.emitMessage({ data: JSON.stringify({ _tag: 'PlayerResumeAccepted', player: 'alice', token: 'new-token' }) })
+      const state = { polls: 0, stopped: false, takes: 0 }
+      const reader = yield* Effect.forkChild(readWithReconnect(controller, state))
+      yield* Effect.yieldNow
+      socket.emitError()
+      for (const delay of [2_000, 4_000, 8_000, 16_000, 30_000]) {
+        yield* TestClock.adjust(Duration.millis(delay))
+      }
+      yield* TestClock.adjust(Duration.millis(100))
+      expect(yield* Fiber.join(reader)).toBe('stopped')
+      expect(controller.quality().reconnect.failed).toBe(true)
+      yield* controller.close
+    }),
+  )
   it.effect('keeps a healthy ten-second heartbeat connection on one socket', () =>
     Effect.gen(function* () {
       const socket = new FakeSocket()

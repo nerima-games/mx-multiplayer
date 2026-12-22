@@ -52,11 +52,10 @@ import { Clock, Deferred, Duration, Effect, Queue, Result, Schema } from 'effect
 import {
   type ConnectionQuality,
   ConnectionQualityMillisecondsSchema,
-  DISCONNECTED_MS,
-  SLOW_DURATION_MS,
   initialConnectionQuality,
   updateConnectionQuality,
 } from '../domain/connection-quality.js'
+import { DISCONNECTED_MS, SLOW_DURATION_MS } from '../domain/connection-quality-thresholds.js'
 import {
   type NonNegativeSafeInteger,
   NonNegativeSafeIntegerSchema,
@@ -1037,13 +1036,14 @@ export const makeBrowserWebSocketTransport = (
   options: BrowserWebSocketTransportOptions,
 ): Effect.Effect<BrowserWebSocketTransport, TransportError> => makeObservedBrowserWebSocketTransport(options, undefined)
 
-/** Controls one local connection. A replaced inbound queue is shut down; supervise each take in a child fiber and obtain the current transport's queue after interruption. */
+/** Controls one local connection. Supervise each inbound take in a child fiber. After interruption, wait between polls until transport() returns a different object; stop on reconnect.failed or a caller-provided close signal. */
 export type ConnectionQualityController = {
   readonly close: Effect.Effect<void>
   readonly quality: () => ConnectionQuality
   readonly transport: () => BrowserWebSocketTransport | undefined
 }
 
+/** The controller rejects heartbeatIntervalMs above 10,000 ms. */
 export type ConnectionQualityControllerOptions = BrowserWebSocketTransportOptions & {
   readonly reconnectAuth: ReconnectAuthOptions
   readonly reconnectTimeoutMs?: PositiveSafeInteger
@@ -1194,7 +1194,7 @@ const controllerAdvance = (state: ControllerState, now: ReturnType<typeof qualit
     yield* controllerConnect(state)
   } else if (state.attemptDeadline !== undefined && now >= state.attemptDeadline) {
     yield* controllerExpireAttempt(state)
-  } else if (state.quality.status === 'disconnected' && state.transport !== undefined) {
+  } else if (state.attemptDeadline === undefined && state.quality.status === 'disconnected' && state.transport !== undefined) {
     yield* state.transport.close
   } else {
     yield* controllerTick(state, now)
