@@ -1215,8 +1215,8 @@ export const PlayerAttackCommand: Schema.TaggedStruct<
   typeof CommandHeader & { target: typeof PlayerId; heldSlot: typeof EntityHeldSlotIndex }
 > = Schema.TaggedStruct('PlayerAttackCommand', {
   ...CommandHeader,
-  target: PlayerId,
   heldSlot: EntityHeldSlotIndex,
+  target: PlayerId,
 })
 export const EntityPickupCommand: Schema.TaggedStruct<
   'EntityPickupCommand',
