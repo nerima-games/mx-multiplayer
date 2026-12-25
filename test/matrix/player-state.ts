@@ -4,7 +4,7 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const messageRoundTrip = reference(
   'test/codec.test.ts',
-  1241,
+  1242,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const legacyWireFixture = reference(
@@ -14,22 +14,22 @@ const legacyWireFixture = reference(
 )
 const malformedInventoryAction = reference(
   'test/codec.test.ts',
-  2713,
+  2719,
   'rejects command actions whose discriminant and payload cannot be executed',
 )
 const malformedInventoryDelta = reference(
   'test/codec.test.ts',
-  2786,
+  2792,
   'rejects malformed gameplay extension payloads',
 )
 const malformedDamage = reference(
   'test/codec.test.ts',
-  2821,
+  2827,
   'rejects malformed anvil, crafting and player-damage payloads',
 )
 const malformedStatusEffects = reference(
   'test/codec.test.ts',
-  2847,
+  2853,
   'rejects malformed brewing and status-effect payloads',
 )
 const malformedVitalsAndDamageResults = reference(
@@ -88,14 +88,14 @@ const noResultState = excluded(
 const noCommandConvergencePath = gap(
   'A3 applies to player-state commands because their state changes must converge, but the authority returns C2 intents without applying game rules or projecting player-state deltas.',
   'scenarios/types.ts:34',
-  'src/application/server/command-application.ts:204',
+  'src/application/server/command-application.ts:211',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:767',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:772',
 )
 const noPlayerStateOrderingPath = gap(
   'A4 applies to player-state ordering and resync, but no scenario path applies player-state deltas or handles AuthoritativeResyncRequest; the authority returns C2 intents without game-state writes.',
   'scenarios/types.ts:38',
-  'src/application/server/command-application.ts:204',
+  'src/application/server/command-application.ts:211',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:760',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:772',
 )
@@ -103,7 +103,7 @@ const playerCommandOrderingGap = gap(
   'A4 applies to player-state commands, but the scenario runtime does not commit their game state or request player-state resync after transport faults.',
   'scenarios/types.ts:38',
   'scenarios/types.ts:76-91',
-  'src/application/server/command-application.ts:204',
+  'src/application/server/command-application.ts:211',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:163-172',
   'scenarios/player-state.ts:46-89',
 )

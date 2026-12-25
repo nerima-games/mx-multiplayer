@@ -1209,6 +1209,15 @@ export const EntityAttackCommand: Schema.TaggedStruct<
   entityId: EntityId,
   heldSlot: EntityHeldSlotIndex,
 })
+/** A melee swing at another player. It names the target and the hotbar slot; the server resolves reach and damage. */
+export const PlayerAttackCommand: Schema.TaggedStruct<
+  'PlayerAttackCommand',
+  typeof CommandHeader & { target: typeof PlayerId; heldSlot: typeof EntityHeldSlotIndex }
+> = Schema.TaggedStruct('PlayerAttackCommand', {
+  ...CommandHeader,
+  heldSlot: EntityHeldSlotIndex,
+  target: PlayerId,
+})
 export const EntityPickupCommand: Schema.TaggedStruct<
   'EntityPickupCommand',
   typeof CommandHeader & { entityId: typeof EntityId }
@@ -1320,6 +1329,7 @@ export const AuthoritativeCommand: Schema.Union<
     typeof FurnaceCommand,
     typeof VillagerTradeCommand,
     typeof EntityAttackCommand,
+    typeof PlayerAttackCommand,
     typeof EntityPickupCommand,
     typeof BowUseCommand,
     typeof IgniteTntCommand,
@@ -1342,6 +1352,7 @@ export const AuthoritativeCommand: Schema.Union<
   FurnaceCommand,
   VillagerTradeCommand,
   EntityAttackCommand,
+  PlayerAttackCommand,
   EntityPickupCommand,
   BowUseCommand,
   IgniteTntCommand,
@@ -1665,7 +1676,7 @@ export const MESSAGE_TAGS: readonly [
   'PlayerInventoryDelta', 'PlayerVitalsDelta', 'PlayerFishingDelta', 'WorldTimeWeatherDelta', 'ContainerDelta',
   'FurnaceDelta', 'VillagerTradeDelta', 'EntitySpawnDelta', 'EntityUpdateDelta', 'EntityDespawnDelta',
   'LightningStrikeDelta', 'PlayerInventoryCommand', 'PlayerVitalsCommand', 'WorldTimeWeatherCommand',
-  'ContainerCommand', 'FurnaceCommand', 'VillagerTradeCommand', 'EntityAttackCommand', 'EntityPickupCommand',
+  'ContainerCommand', 'FurnaceCommand', 'VillagerTradeCommand', 'EntityAttackCommand', 'PlayerAttackCommand', 'EntityPickupCommand',
   'BowUseCommand', 'IgniteTntCommand', 'EndPortalUseCommand', 'ThrowEyeOfEnderCommand',
   'InsertEyeIntoEndPortalFrameCommand', 'NetherPortalUseCommand', 'ToggleLeverCommand', 'EnderPearlCommand',
   'BucketUseCommand', 'VehicleUseCommand', 'FishingCommand', 'VehicleCommand', 'AuthoritativeCommandAccepted',
@@ -1710,6 +1721,7 @@ export const MESSAGE_TAGS: readonly [
   'FurnaceCommand',
   'VillagerTradeCommand',
   'EntityAttackCommand',
+  'PlayerAttackCommand',
   'EntityPickupCommand',
   'BowUseCommand',
   'IgniteTntCommand',

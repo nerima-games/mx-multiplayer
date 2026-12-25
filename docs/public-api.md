@@ -473,6 +473,10 @@ mx-gameplay GP5 `prepareMeleeAttack` with authoritative pose, equipment, tick, a
 prepared target against the request, then apply its returned damage event through WCC before returning the
 resulting delta or snapshot. mx-multiplayer does not depend on mx-gameplay or calculate damage itself.
 
+`PlayerAttackCommand` names the attacked player and a hotbar slot, and carries no damage value. It maps to the same
+ID-only `MeleeAttack` intent, so the server reads the target from the original command and decides reach, damage
+and death. A server older than this tag rejects the frame, so upgrade servers before clients that send it.
+
 `ReconnectAuthCrypto` has no package default. The platform host supplies cryptographically random tokens,
 hashing, and a constant-time digest comparison; the platform-free package does not provide a fallback.
 `ResumeUnavailable` contains only the `authentication-service-failed` reason, never the injected error or its

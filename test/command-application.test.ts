@@ -408,4 +408,23 @@ describe('applyAuthoritativeCommand', () => {
     expect(harness.lookups).toBe(0)
     expect(harness.mutations).toBe(0)
   })
+
+  it('maps player attacks to the same server-owned melee intent', async () => {
+    const harness = makeHarness()
+    const applied = await Effect.runPromise(
+      applyAuthoritativeCommand(harness.session, harness.services, intentContext(harness.identity))({
+        ...commandHeader('player-attack-intent'),
+        _tag: 'PlayerAttackCommand',
+        heldSlot: 4,
+        target: alice,
+      }),
+    )
+
+    expect(applied).toMatchObject({
+      _tag: 'AuthoritativeCommandIntentAccepted',
+      intent: { payload: { _tag: 'MeleeAttack', actor: alice } },
+    })
+    expect(harness.lookups).toBe(0)
+    expect(harness.mutations).toBe(0)
+  })
 })

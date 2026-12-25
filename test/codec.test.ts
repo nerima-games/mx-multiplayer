@@ -186,6 +186,7 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
   },
   EnderPearlCommand: { _tag: 'EnderPearlCommand', ...commandHeader },
   EntityAttackCommand: { _tag: 'EntityAttackCommand', ...commandHeader, entityId, heldSlot: 0 },
+  PlayerAttackCommand: { _tag: 'PlayerAttackCommand', ...commandHeader, target: alice, heldSlot: 0 },
   EntityDespawnDelta: { _tag: 'EntityDespawnDelta', entityId, revision: 13, world: overworld },
   EntityPickupCommand: { _tag: 'EntityPickupCommand', ...commandHeader, entityId },
   EntitySpawnDelta: { _tag: 'EntitySpawnDelta', entity: living, revision: 13, world: overworld },
@@ -1292,6 +1293,7 @@ describe('frame round trip', () => {
         FurnaceCommand | 302 UTF-8 bytes | depth 4 | max collection 7
         VillagerTradeCommand | 218 UTF-8 bytes | depth 2 | max collection 8
         EntityAttackCommand | 181 UTF-8 bytes | depth 2 | max collection 7
+        PlayerAttackCommand | 176 UTF-8 bytes | depth 2 | max collection 7
         EntityPickupCommand | 168 UTF-8 bytes | depth 2 | max collection 6
         BowUseCommand | 159 UTF-8 bytes | depth 2 | max collection 6
         IgniteTntCommand | 169 UTF-8 bytes | depth 3 | max collection 6
@@ -1463,6 +1465,7 @@ describe('frame round trip', () => {
         FurnaceCommand | observed 3145060 UTF-8 bytes/1048576 code units, depth 4, collection 7 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         VillagerTradeCommand | observed 3145282 UTF-8 bytes/1048576 code units, depth 2, collection 8 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         EntityAttackCommand | observed 3145356 UTF-8 bytes/1048576 code units, depth 2, collection 7 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        PlayerAttackCommand | observed 3145366 UTF-8 bytes/1048576 code units, depth 2, collection 7 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         EntityPickupCommand | observed 3145382 UTF-8 bytes/1048576 code units, depth 2, collection 6 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BowUseCommand | observed 3145400 UTF-8 bytes/1048576 code units, depth 2, collection 6 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         IgniteTntCommand | observed 3145292 UTF-8 bytes/1048576 code units, depth 3, collection 6 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
@@ -2526,6 +2529,9 @@ describe('malformed input', () => {
         { ...SAMPLES.EntityAttackCommand, damage: 12 },
         { ...SAMPLES.EntityAttackCommand, critical: true },
         { ...SAMPLES.EntityAttackCommand, rollSeed: 42 },
+        { ...SAMPLES.PlayerAttackCommand, damage: 12 },
+        { ...SAMPLES.PlayerAttackCommand, critical: true },
+        { ...SAMPLES.PlayerAttackCommand, heldSlot: 9 },
         { ...SAMPLES.PlayerDamageCommand, amount: 4 },
         { ...SAMPLES.PlayerDamageCommand, minimumHealthPoints: 1 },
         { ...SAMPLES.DamageWitherCommand, amount: 4 },

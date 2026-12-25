@@ -2,7 +2,7 @@ import type { MatrixCell, MatrixRow, TestReference } from './index.js'
 
 const roundTrip: TestReference = {
   file: 'test/codec.test.ts',
-  line: 1241,
+  line: 1242,
   testName: 'every message decodes back to a value strictly equal to the one encoded',
 }
 const legacyWireFixture: TestReference = {
@@ -62,11 +62,11 @@ const villagerTradeDeltaReconnectGap: MatrixCell = {
 }
 const noStateAfterUnsupportedCommand: MatrixCell = {
   status: 'excluded',
-  reason: 'The scenario verifies an explicit CommandUnsupported result for ContainerCommand and FurnaceCommand, so these requests produce no post-delta state for A3 convergence or A5 reconnect restoration to compare (test/scenarios/containers.test.ts:154; src/application/server/command-application.ts:202-210).',
+  reason: 'The scenario verifies an explicit CommandUnsupported result for ContainerCommand and FurnaceCommand, so these requests produce no post-delta state for A3 convergence or A5 reconnect restoration to compare (test/scenarios/containers.test.ts:154; src/application/server/command-application.ts:209-217).',
 }
 const commandNotVisibilityUpdate: MatrixCell = {
   status: 'excluded',
-  reason: 'These client-to-authority requests do not carry recipient-projected state updates; A6 concerns AOI leakage and delivery of server updates (apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:629-632; src/application/server/command-application.ts:202-210).',
+  reason: 'These client-to-authority requests do not carry recipient-projected state updates; A6 concerns AOI leakage and delivery of server updates (apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:629-632; src/application/server/command-application.ts:209-217).',
 }
 const optionalCompatibility: MatrixCell = {
   status: 'excluded',
@@ -81,17 +81,17 @@ const unauthorizedCommand: MatrixCell = { status: 'covered', tests: [spoofedComm
 const tradeApplicationGap: MatrixCell = {
   status: 'gap',
   reason: 'A2 requires game-state application, but applyAuthoritativeCommand only returns a canonical intent and mx-multiplayer has no TradeVillager execution path.',
-  evidence: ['src/application/server/command-application.ts:202-210', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
+  evidence: ['src/application/server/command-application.ts:209-217', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
 }
 const tradeConvergenceGap: MatrixCell = {
   status: 'gap',
   reason: 'A3 requires the resulting trade state on both clients, but mx-multiplayer only accepts the canonical intent and does not produce game state.',
-  evidence: ['src/application/server/command-application.ts:202-210', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
+  evidence: ['src/application/server/command-application.ts:209-217', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
 }
 const tradeReconnectGap: MatrixCell = {
   status: 'gap',
   reason: 'A5 requires the resulting trade state to be restored after reconnect, but mx-multiplayer does not produce trade state for a snapshot.',
-  evidence: ['src/application/server/command-application.ts:202-210', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'src/domain/protocol.ts:603-627', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
+  evidence: ['src/application/server/command-application.ts:209-217', 'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:813-819', 'src/domain/protocol.ts:603-627', 'node_modules/@nerima-games/mc-sim/dist/application/intent-queue.d.ts:68-72'],
 }
 const unsupportedCommand = (): MatrixCell => ({
   status: 'covered',
