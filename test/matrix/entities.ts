@@ -5,7 +5,7 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const codecRoundTrip = reference(
   'test/codec.test.ts',
-  1241,
+  1242,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const entitiesWireShape = reference(
@@ -67,7 +67,7 @@ const noServerDirectionRejection = gap(
 )
 const entityAttackStateGap = gap(
   'A3 requires comparing client state after authoritative attack damage. U6b passes the accepted MeleeAttack intent and original target/slot to the host callback, but this package does not call GP5 or apply its damage event.',
-  ['src/application/server/command-application.ts:123', 'src/application/server/server-adapter.ts:216', 'src/application/server/server-adapter.ts:1464'],
+  ['src/application/server/command-application.ts:124', 'src/application/server/server-adapter.ts:216', 'src/application/server/server-adapter.ts:1464'],
 )
 const noDeltaOrderingAndResync = gap(
   'A4 requires observing G5 state after loss, duplication, reordering, delay, and resync. The scenario runtime only decodes non-command G5 messages and has no receiver for their applied state.',
@@ -143,6 +143,7 @@ export const entities: Record<
   | 'LightningStrikeDelta'
   | 'WorldTimeWeatherCommand'
   | 'EntityAttackCommand'
+  | 'PlayerAttackCommand'
   | 'EntityPickupCommand'
   | 'BowUseCommand'
   | 'IgniteTntCommand'
@@ -161,6 +162,7 @@ export const entities: Record<
   LightningStrikeDelta: deltaRow(a1, lightningHasNoPersistentConvergence, lightningHasNoReconnectReplay),
   WorldTimeWeatherCommand: commandRow(a1, unsupported(noMatchingIntent)),
   EntityAttackCommand: commandRow(a1, authorityOutcome, entityAttackStateGap),
+  PlayerAttackCommand: commandRow(a1, authorityOutcome, entityAttackStateGap),
   EntityPickupCommand: commandRow(a1, unsupported(noMatchingIntent)),
   BowUseCommand: commandRow(a1, authorityOutcome),
   IgniteTntCommand: commandRow(a1, unsupported(noMatchingIntent)),

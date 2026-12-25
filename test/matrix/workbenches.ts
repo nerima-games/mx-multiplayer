@@ -2,7 +2,7 @@ import type { MatrixCell, MatrixRow, TestReference } from './index.js'
 
 const roundTrip: TestReference = {
   file: 'test/codec.test.ts',
-  line: 1241,
+  line: 1242,
   testName: 'every message decodes back to a value strictly equal to the one encoded',
 }
 const wireShape: TestReference = {
@@ -13,17 +13,17 @@ const wireShape: TestReference = {
 
 const malformedAnvilCrafting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2821,
+  line: 2827,
   testName: 'rejects malformed anvil, crafting and player-damage payloads',
 }
 const malformedBrewing: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2847,
+  line: 2853,
   testName: 'rejects malformed brewing and status-effect payloads',
 }
 const malformedEnchanting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2917,
+  line: 2923,
   testName: 'rejects malformed enchanting payloads',
 }
 

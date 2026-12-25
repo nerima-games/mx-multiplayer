@@ -62,6 +62,7 @@ type MappedCommandTag =
   | 'BowUseCommand'
   | 'EntityAttackCommand'
   | 'FishingCommand'
+  | 'PlayerAttackCommand'
   | 'PlayerVitalsCommand'
   | 'VehicleCommand'
   | 'VillagerTradeCommand'
@@ -122,6 +123,10 @@ const resolveEntityAttackIntent = (
   command: Extract<AuthoritativeCommand, { readonly _tag: 'EntityAttackCommand' }>,
 ): IntentPayloadResolution => mappedPayload({ _tag: 'MeleeAttack', actor: command.player })
 
+const resolvePlayerAttackIntent = (
+  command: Extract<AuthoritativeCommand, { readonly _tag: 'PlayerAttackCommand' }>,
+): IntentPayloadResolution => mappedPayload({ _tag: 'MeleeAttack', actor: command.player })
+
 const resolveVehicleIntent = (
   command: Extract<AuthoritativeCommand, { readonly _tag: 'VehicleCommand' }>,
 ): IntentPayloadResolution => {
@@ -153,6 +158,8 @@ const resolveIntentPayload = (command: AuthoritativeCommand): IntentPayloadResol
       return resolveBowIntent(command)
     case 'EntityAttackCommand':
       return resolveEntityAttackIntent(command)
+    case 'PlayerAttackCommand':
+      return resolvePlayerAttackIntent(command)
     case 'FishingCommand':
       return mappedPayload({ _tag: 'FishingAction', action: command.action, actor: command.player })
     case 'PlayerVitalsCommand':

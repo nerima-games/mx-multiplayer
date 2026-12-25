@@ -156,6 +156,7 @@ const strictRootMessageTags = new Set([
   'BlockPlace',
   'DamageWitherCommand',
   'EntityAttackCommand',
+  'PlayerAttackCommand',
   'EndPortalUseCommand',
   'InsertEyeIntoEndPortalFrameCommand',
   'NetherPortalUseCommand',

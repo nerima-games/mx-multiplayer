@@ -163,6 +163,7 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
   },
   EnderPearlCommand: { _tag: 'EnderPearlCommand', ...COMMAND_HEADER },
   EntityAttackCommand: { _tag: 'EntityAttackCommand', ...COMMAND_HEADER, entityId: ENTITY_ID, heldSlot: 0 },
+  PlayerAttackCommand: { _tag: 'PlayerAttackCommand', ...COMMAND_HEADER, target: COMMAND_HEADER.player, heldSlot: 0 },
   EntityDespawnDelta: { _tag: 'EntityDespawnDelta', entityId: ENTITY_ID, revision: 2, world: OVERWORLD },
   EntityPickupCommand: { _tag: 'EntityPickupCommand', ...COMMAND_HEADER, entityId: ENTITY_ID },
   EntitySpawnDelta: { _tag: 'EntitySpawnDelta', entity: ENTITY, revision: 2, world: OVERWORLD },

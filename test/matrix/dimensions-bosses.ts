@@ -5,16 +5,16 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const roundTrip = reference(
   'test/codec.test.ts',
-  1241,
+  1242,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const malformedPortal = reference(
   'test/codec.test.ts',
-  3044,
+  3050,
   'rejects client-selected portal transfer state with strict parse options',
 )
-const malformedDragon = reference('test/codec.test.ts', 2969, 'rejects malformed ender-dragon payloads')
-const malformedWither = reference('test/codec.test.ts', 2992, 'rejects malformed wither payloads')
+const malformedDragon = reference('test/codec.test.ts', 2975, 'rejects malformed ender-dragon payloads')
+const malformedWither = reference('test/codec.test.ts', 2998, 'rejects malformed wither payloads')
 const typedUnsupportedCommand = reference(
   'test/command-application.test.ts',
   192,
@@ -60,7 +60,7 @@ const bossCommandAuthorityGap = gap(
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:760-774',
 )
 const noStateForUnsupportedCommand = excluded(
-  'The A2 scenario verifies an explicit CommandUnsupported result for this command, so it produces no post-delta state for A3 to compare (test/scenarios/dimensions-bosses.test.ts:24; src/application/server/command-application.ts:180-187).',
+  'The A2 scenario verifies an explicit CommandUnsupported result for this command, so it produces no post-delta state for A3 to compare (test/scenarios/dimensions-bosses.test.ts:24; src/application/server/command-application.ts:187-194).',
 )
 const noPersistentStateForEyeEvent = excluded(
   'EyeOfEnderThrown is a short-lived rendering event, not persistent entity state or an authoritative snapshot, so A3 has no post-delta state to compare (src/domain/protocol.ts:751-765).',
