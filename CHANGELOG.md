@@ -1,5 +1,19 @@
 # @nerima-games/mx-multiplayer
 
+## 0.19.0
+
+### Minor Changes
+
+- Add a connection quality controller with authenticated reconnection.
+
+- Expose a connection quality state machine and failure reasons.
+
+- Add `PlayerAttackCommand`, a melee swing that names another player. The server decides reach, damage and death. `PROTOCOL_VERSION` stays at 12, so upgrade servers before clients that send it.
+
+### Patch Changes
+
+- Pin `@nerima-games/mc-sim` to `0.12.0`, which includes mc-worldgen `0.9.2`. The public API is unchanged.
+
 ## 0.18.0
 
 ### Minor Changes
