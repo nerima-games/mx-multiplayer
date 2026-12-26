@@ -555,6 +555,7 @@ const LEGACY_FRAME_BUDGETS: ReadonlyMap<NetworkMessage['_tag'], FrameBudget> = n
   ['PlayerDamageCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['CraftingCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['BrewingCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
+  ['DrinkPotionCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
   ['AnvilCommand', { codeUnits: 2_048, utf8Bytes: 8_192 }],
   ['EnchantingCommand', { codeUnits: 32_768, utf8Bytes: 131_072 }],
   ['SummonWitherCommand', { codeUnits: 1_048_576, utf8Bytes: 4_194_304 }],
@@ -1503,7 +1504,7 @@ describe('frame round trip', () => {
         BrewingCommand | observed 24024 UTF-8 bytes/8192 code units, depth 3, collection 7 | cap 32768 UTF-8 bytes/8192 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
         BrewingCommandAccepted | observed 3145510 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingCommandRejected | observed 3145448 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
-        DrinkPotionCommand | observed 3145408 UTF-8 bytes/1048576 code units, depth 2, collection 6 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommand | observed 24256 UTF-8 bytes/8192 code units, depth 2, collection 6 | cap 32768 UTF-8 bytes/8192 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
         DrinkPotionCommandAccepted | observed 3145502 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         DrinkPotionCommandRejected | observed 3145440 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingStandDelta | observed 3144820 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.bottles: 3 items | 508 UTF-8 bytes | depth 5
@@ -2840,6 +2841,7 @@ describe('malformed input', () => {
         { ...SAMPLES.DrinkPotionCommand, slot: -1 },
         { ...SAMPLES.DrinkPotionCommand, slot: 36 },
         { ...SAMPLES.DrinkPotionCommand, slot: 0.5 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 1.5 },
         { ...SAMPLES.DrinkPotionCommand, slot: null },
         { ...SAMPLES.DrinkPotionCommand, player: '' },
         { ...SAMPLES.DrinkPotionCommand, at: { x: 0, y: 0, z: 0 } },
@@ -3297,6 +3299,15 @@ describe('wire value normalization', () => {
     Effect.sync(() => {
       // Present-but-undefined optional keys disappear when JSON serializes the frame.
       expect(failure(encodeFrame({ _tag: 'BlockBreak', at: { x: 0, y: 0, z: 0 }, player: alice, world: undefined }))?.reason).toBe('unencodable-message')
+    }),
+  )
+
+  it.effect('rejects an oversized potion drink frame', () =>
+    Effect.sync(() => {
+      const message = { ...SAMPLES.DrinkPotionCommand, commandId: 'x'.repeat(8_192) }
+      const frame = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
+      expect(frame.length).toBeGreaterThan(8_192)
+      expect(failure(decodeFrame(frame))?.reason).toBe('frame-too-large')
     }),
   )
 

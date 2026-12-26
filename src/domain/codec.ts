@@ -138,6 +138,7 @@ const legacyFrameLimitEntries: ReadonlyArray<readonly [NetworkMessage['_tag'], L
   ['PlayerDamageCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['CraftingCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['BrewingCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
+  ['DrinkPotionCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
   ['AnvilCommand', { codeUnits: 2_048, utf8Bytes: 8_192 }],
   ['EnchantingCommand', { codeUnits: 32_768, utf8Bytes: 131_072 }],
   ['SummonWitherCommand', { codeUnits: 1_048_576, utf8Bytes: 4_194_304 }],

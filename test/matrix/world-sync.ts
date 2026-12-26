@@ -4,7 +4,7 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const messageRoundTrip = reference(
   'test/codec.test.ts',
-  1245,
+  1246,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const covered = (...tests: [TestReference, ...TestReference[]]): MatrixCell => ({ status: 'covered', tests })
@@ -149,7 +149,7 @@ export const worldSync: Record<
   PlayerLeave: row(
     a1(reference(
       'test/codec.test.ts',
-      2717,
+      2718,
       'rejects an empty player id, so an unidentified peer cannot be addressed',
     )),
     a2NotCommand,
@@ -185,10 +185,10 @@ export const worldSync: Record<
     a1(
       reference(
         'test/codec.test.ts',
-        2604,
+        2605,
         'rejects a coordinate that arrived as null, which is what a NaN turns into over JSON',
       ),
-      reference('test/codec.test.ts', 2702, 'rejects a pitch outside the range a head can actually turn'),
+      reference('test/codec.test.ts', 2703, 'rejects a pitch outside the range a head can actually turn'),
     ),
     gap(
       'Movement carries a client-claimed player and position, but no server path applies it through authoritative command handling or rejects it there.',
@@ -244,7 +244,7 @@ export const worldSync: Record<
     covered(reference('test/server-adapter.test.ts', 1578, 'property-checks block edit sender and world authentication before host application')),
   ),
   BlockBreak: row(
-    a1(reference('test/codec.test.ts', 2614, 'rejects a non-integral block coordinate')),
+    a1(reference('test/codec.test.ts', 2615, 'rejects a non-integral block coordinate')),
     covered(reference('test/server-adapter.test.ts', 1469, 'delivers authenticated block edits to the host once and distributes their delta')),
     gap(
       'Breaking changes shared block state, but no multi-client projection test applies BlockBreak and compares the resulting views.',
@@ -301,7 +301,7 @@ export const worldSync: Record<
     excluded('WorldInfo is server world metadata and has no client operation or claimed player identity for A7 to validate.'),
   ),
   WorldSnapshot: row(
-    a1(reference('test/codec.test.ts', 2644, 'rejects malformed snapshot members and unknown rejection reasons')),
+    a1(reference('test/codec.test.ts', 2645, 'rejects malformed snapshot members and unknown rejection reasons')),
     excluded('A complete world snapshot establishes state; it is not a client gameplay command to apply or reject.'),
     gap(
       'WorldSnapshot supplies shared blocks and players, but no test compares its resulting state across multiple clients.',
@@ -323,7 +323,7 @@ export const worldSync: Record<
     a7NotClientOperation,
   ),
   BlockMutationRejected: row(
-    a1(reference('test/codec.test.ts', 2644, 'rejects malformed snapshot members and unknown rejection reasons')),
+    a1(reference('test/codec.test.ts', 2645, 'rejects malformed snapshot members and unknown rejection reasons')),
     excluded('BlockMutationRejected reports an already rejected mutation; it is not the command being applied.'),
     a3NotState,
     gap(
@@ -453,7 +453,7 @@ export const worldSync: Record<
   ReplicatedWorldDelta: row(
     a1(reference(
       'test/codec.test.ts',
-      1959,
+      1960,
       'rejects duplicate registrations, unknown owners, duplicate changes, and invalid owner state',
     )),
     excluded('ReplicatedWorldDelta is authoritative state replication, not a client gameplay command.'),
@@ -470,7 +470,7 @@ export const worldSync: Record<
   ReplicatedWorldSnapshot: row(
     a1(reference(
       'test/codec.test.ts',
-      2084,
+      2085,
       'requires a registry and its block-read allowance for C4 snapshots',
     )),
     excluded('ReplicatedWorldSnapshot is authoritative state replication, not a client gameplay command.'),

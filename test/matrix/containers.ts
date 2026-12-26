@@ -2,7 +2,7 @@ import type { MatrixCell, MatrixRow, TestReference } from './index.js'
 
 const roundTrip: TestReference = {
   file: 'test/codec.test.ts',
-  line: 1245,
+  line: 1246,
   testName: 'every message decodes back to a value strictly equal to the one encoded',
 }
 const legacyWireFixture: TestReference = {

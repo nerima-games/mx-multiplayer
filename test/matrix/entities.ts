@@ -5,7 +5,7 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const codecRoundTrip = reference(
   'test/codec.test.ts',
-  1245,
+  1246,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const entitiesWireShape = reference(
