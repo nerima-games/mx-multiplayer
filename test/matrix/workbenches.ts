@@ -2,7 +2,7 @@ import type { MatrixCell, MatrixRow, TestReference } from './index.js'
 
 const roundTrip: TestReference = {
   file: 'test/codec.test.ts',
-  line: 1242,
+  line: 1246,
   testName: 'every message decodes back to a value strictly equal to the one encoded',
 }
 const wireShape: TestReference = {
@@ -13,17 +13,22 @@ const wireShape: TestReference = {
 
 const malformedAnvilCrafting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2827,
+  line: 2862,
   testName: 'rejects malformed anvil, crafting and player-damage payloads',
 }
 const malformedBrewing: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2853,
+  line: 2888,
   testName: 'rejects malformed brewing and status-effect payloads',
+}
+const malformedDrink: TestReference = {
+  file: 'test/codec.test.ts',
+  line: 2832,
+  testName: 'validates standalone potion drink frames and rejects protocol 12',
 }
 const malformedEnchanting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2923,
+  line: 2958,
   testName: 'rejects malformed enchanting payloads',
 }
 
@@ -33,11 +38,12 @@ const gap = (reason: string, ...evidence: string[]): MatrixCell => ({ status: 'g
 const wireOnly = covered(roundTrip, wireShape)
 const wireOnlyAnvilCrafting = covered(roundTrip, wireShape, malformedAnvilCrafting)
 const wireOnlyBrewing = covered(roundTrip, wireShape, malformedBrewing)
+const wireOnlyDrink = covered(roundTrip, wireShape, malformedDrink)
 const wireOnlyEnchanting = covered(roundTrip, wireShape, malformedEnchanting)
 const legacyWireFixture: TestReference = {
   file: 'test/wire-fixtures.test.ts',
   line: 124,
-  testName: 'rejects old golden bytes and checks the protocol-12 envelope for each representative family',
+  testName: 'rejects old golden bytes and checks the protocol-13 envelope for each representative family',
 }
 const legacyWireCompatibility = covered(legacyWireFixture)
 const noLegacyWireFixture = excluded(
@@ -132,6 +138,9 @@ type WorkbenchTag =
   | 'BrewingCommand'
   | 'BrewingCommandAccepted'
   | 'BrewingCommandRejected'
+  | 'DrinkPotionCommand'
+  | 'DrinkPotionCommandAccepted'
+  | 'DrinkPotionCommandRejected'
   | 'BrewingStandDelta'
   | 'EnchantingCommand'
   | 'EnchantingCommandAccepted'
@@ -200,6 +209,9 @@ export const workbenches: Record<WorkbenchTag, MatrixRow> = {
   BrewingCommand: commandRow(wireOnlyBrewing),
   BrewingCommandAccepted: resultRow(wireOnly),
   BrewingCommandRejected: resultRow(wireOnly),
+  DrinkPotionCommand: commandRow(wireOnlyDrink),
+  DrinkPotionCommandAccepted: resultRow(wireOnly),
+  DrinkPotionCommandRejected: resultRow(wireOnly),
   BrewingStandDelta: deltaRow(wireOnlyBrewing),
   EnchantingCommand: commandRow(wireOnlyEnchanting),
   EnchantingCommandAccepted: resultRow(wireOnly),

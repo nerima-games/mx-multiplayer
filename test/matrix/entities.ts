@@ -5,7 +5,7 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const codecRoundTrip = reference(
   'test/codec.test.ts',
-  1242,
+  1246,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const entitiesWireShape = reference(
@@ -31,7 +31,7 @@ const entitiesUnauthorized = reference(
 const legacyWireFixture = reference(
   'test/wire-fixtures.test.ts',
   124,
-  'rejects old golden bytes and checks the protocol-12 envelope for each representative family',
+  'rejects old golden bytes and checks the protocol-13 envelope for each representative family',
 )
 
 const covered = (...tests: [TestReference, ...TestReference[]]): MatrixCell => ({ status: 'covered', tests })

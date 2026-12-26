@@ -129,6 +129,9 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
   BrewingCommand: { _tag: 'BrewingCommand', ...commandHeader, action: { _tag: 'insert-bottle', slot: 0, bottleIndex: 2 }, at: { x: 1, y: 64, z: 1 } },
   BrewingCommandAccepted: { _tag: 'BrewingCommandAccepted', commandId, revision: 13 },
   BrewingCommandRejected: { _tag: 'BrewingCommandRejected', commandId, reason: 'missing-ingredients', revision: 12 },
+  DrinkPotionCommand: { _tag: 'DrinkPotionCommand', ...commandHeader, slot: 0 },
+  DrinkPotionCommandAccepted: { _tag: 'DrinkPotionCommandAccepted', commandId, revision: 13 },
+  DrinkPotionCommandRejected: { _tag: 'DrinkPotionCommandRejected', commandId, reason: 'missing-ingredients', revision: 12 },
   BrewingStandDelta: {
     _tag: 'BrewingStandDelta',
     at: { x: 1, y: 64, z: 1 },
@@ -552,6 +555,7 @@ const LEGACY_FRAME_BUDGETS: ReadonlyMap<NetworkMessage['_tag'], FrameBudget> = n
   ['PlayerDamageCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['CraftingCommand', { codeUnits: 1_024, utf8Bytes: 4_096 }],
   ['BrewingCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
+  ['DrinkPotionCommand', { codeUnits: 8_192, utf8Bytes: 32_768 }],
   ['AnvilCommand', { codeUnits: 2_048, utf8Bytes: 8_192 }],
   ['EnchantingCommand', { codeUnits: 32_768, utf8Bytes: 131_072 }],
   ['SummonWitherCommand', { codeUnits: 1_048_576, utf8Bytes: 4_194_304 }],
@@ -1325,6 +1329,9 @@ describe('frame round trip', () => {
         BrewingCommand | 226 UTF-8 bytes | depth 3 | max collection 7
         BrewingCommandAccepted | 104 UTF-8 bytes | depth 2 | max collection 3
         BrewingCommandRejected | 135 UTF-8 bytes | depth 2 | max collection 4
+        DrinkPotionCommand | 154 UTF-8 bytes | depth 2 | max collection 6
+        DrinkPotionCommandAccepted | 108 UTF-8 bytes | depth 2 | max collection 3
+        DrinkPotionCommandRejected | 139 UTF-8 bytes | depth 2 | max collection 4
         BrewingStandDelta | 347 UTF-8 bytes | depth 5 | max collection 5
         PlayerStatusEffectsDelta | 219 UTF-8 bytes | depth 5 | max collection 5
         EnchantingCommand | 163 UTF-8 bytes | depth 2 | max collection 7
@@ -1497,6 +1504,9 @@ describe('frame round trip', () => {
         BrewingCommand | observed 24024 UTF-8 bytes/8192 code units, depth 3, collection 7 | cap 32768 UTF-8 bytes/8192 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
         BrewingCommandAccepted | observed 3145510 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingCommandRejected | observed 3145448 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommand | observed 24256 UTF-8 bytes/8192 code units, depth 2, collection 6 | cap 32768 UTF-8 bytes/8192 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
+        DrinkPotionCommandAccepted | observed 3145502 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommandRejected | observed 3145440 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingStandDelta | observed 3144820 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.bottles: 3 items | 508 UTF-8 bytes | depth 5
         PlayerStatusEffectsDelta | observed 3145160 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.effects: 7824 items | 1048571 UTF-8 bytes | depth 5
         EnchantingCommand | observed 97966 UTF-8 bytes/32768 code units, depth 2, collection 7 | cap 131072 UTF-8 bytes/32768 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
@@ -1630,7 +1640,6 @@ describe('frame round trip', () => {
           { _tag: 'insert-ingredient' as const, slot: 0 },
           { _tag: 'insert-bottle' as const, slot: 35, bottleIndex: 2 },
           { _tag: 'collect' as const, bottleIndex: 0 },
-          { _tag: 'drink' as const, slot: 35 },
         ].map((action): NetworkMessage => ({ ...SAMPLES.BrewingCommand, action })),
         { ...SAMPLES.AuthoritativeSnapshot, furnaces: [SAMPLES.FurnaceDelta.state] },
         { _tag: 'PlayerInventoryCommand', ...commandHeader, action: { _tag: 'select-slot', slot: 4 } },
@@ -2797,7 +2806,9 @@ describe('malformed input', () => {
         { ...SAMPLES.BrewingStandDelta, state: { ...SAMPLES.BrewingStandDelta.state, fuelCharges: 21 } },
         { ...SAMPLES.BrewingCommand, action: { _tag: 'insert-bottle', slot: 0, bottleIndex: 3 } },
         { ...SAMPLES.BrewingCommand, action: { _tag: 'collect', bottleIndex: 3 } },
-        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 36 } },
+        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 0 } },
+        ...[-1, 36, 1.5].map((slot) => ({ ...SAMPLES.DrinkPotionCommand, slot })),
+        { ...SAMPLES.DrinkPotionCommand, at: { x: 1, y: 64, z: 1 } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, burnTicksRemaining: 21 } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, station: 'campfire' } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, fuel: { item: 'coal', count: 1, components: {} } } },
@@ -2814,6 +2825,30 @@ describe('malformed input', () => {
       for (const message of invalidMessages) {
         const text = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
         expect(rejected(text)?.reason).toBe('malformed-frame')
+      }
+    }),
+  )
+
+  it.effect('validates standalone potion drink frames and rejects protocol 12', () =>
+    Effect.sync(() => {
+      for (const slot of [0, 35]) {
+        const message = { ...SAMPLES.DrinkPotionCommand, slot }
+        expect(Result.getOrThrow(decodeFrame(encoded(message)))).toStrictEqual(message)
+      }
+      const oldFrame = JSON.stringify({ message: SAMPLES.DrinkPotionCommand, protocolVersion: 12 })
+      expect(rejected(oldFrame)?.reason).toBe('unsupported-protocol-version')
+      for (const message of [
+        { ...SAMPLES.DrinkPotionCommand, slot: -1 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 36 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 0.5 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 1.5 },
+        { ...SAMPLES.DrinkPotionCommand, slot: null },
+        { ...SAMPLES.DrinkPotionCommand, player: '' },
+        { ...SAMPLES.DrinkPotionCommand, at: { x: 0, y: 0, z: 0 } },
+        { ...SAMPLES.DrinkPotionCommandRejected, reason: 'unknown' },
+        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 0 } },
+      ]) {
+        expect(rejected(JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION }))?.reason).toBe('malformed-frame')
       }
     }),
   )
@@ -3264,6 +3299,15 @@ describe('wire value normalization', () => {
     Effect.sync(() => {
       // Present-but-undefined optional keys disappear when JSON serializes the frame.
       expect(failure(encodeFrame({ _tag: 'BlockBreak', at: { x: 0, y: 0, z: 0 }, player: alice, world: undefined }))?.reason).toBe('unencodable-message')
+    }),
+  )
+
+  it.effect('rejects an oversized potion drink frame', () =>
+    Effect.sync(() => {
+      const message = { ...SAMPLES.DrinkPotionCommand, commandId: 'x'.repeat(8_192) }
+      const frame = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
+      expect(frame.length).toBeGreaterThan(8_192)
+      expect(failure(decodeFrame(frame))?.reason).toBe('frame-too-large')
     }),
   )
 

@@ -82,7 +82,6 @@ export const BrewingAction: Schema.Union<
     Schema.TaggedStruct<'insert-ingredient', { slot: typeof BrewingSlotIndex }>,
     Schema.TaggedStruct<'insert-bottle', { slot: typeof BrewingSlotIndex; bottleIndex: typeof BrewingBottleIndex }>,
     Schema.TaggedStruct<'collect', { bottleIndex: typeof BrewingBottleIndex }>,
-    Schema.TaggedStruct<'drink', { slot: typeof BrewingSlotIndex }>,
   ]
 > = Schema.Union([
   Schema.TaggedStruct('open', {}),
@@ -90,7 +89,6 @@ export const BrewingAction: Schema.Union<
   Schema.TaggedStruct('insert-ingredient', { slot: BrewingSlotIndex }),
   Schema.TaggedStruct('insert-bottle', { bottleIndex: BrewingBottleIndex, slot: BrewingSlotIndex }),
   Schema.TaggedStruct('collect', { bottleIndex: BrewingBottleIndex }),
-  Schema.TaggedStruct('drink', { slot: BrewingSlotIndex }),
 ])
 export type BrewingAction = typeof BrewingAction.Type
 
@@ -149,6 +147,30 @@ export const BrewingCommandResult: Schema.Union<readonly [typeof BrewingCommandA
   Schema.Union([BrewingCommandAccepted, BrewingCommandRejected])
 export type BrewingCommandResult = typeof BrewingCommandResult.Type
 
+export const DrinkPotionCommand: Schema.TaggedStruct<
+  'DrinkPotionCommand',
+  { commandId: typeof CommandId; expectedRevision: typeof Revision; player: typeof PlayerId; slot: typeof BrewingSlotIndex; world: typeof WorldId }
+> = Schema.TaggedStruct('DrinkPotionCommand', {
+  commandId: CommandId,
+  expectedRevision: Revision,
+  player: PlayerId,
+  slot: BrewingSlotIndex,
+  world: WorldId,
+})
+export type DrinkPotionCommand = typeof DrinkPotionCommand.Type
+
+export const DrinkPotionCommandAccepted: Schema.TaggedStruct<
+  'DrinkPotionCommandAccepted',
+  { commandId: typeof CommandId; revision: typeof Revision }
+> = Schema.TaggedStruct('DrinkPotionCommandAccepted', { commandId: CommandId, revision: Revision })
+export type DrinkPotionCommandAccepted = typeof DrinkPotionCommandAccepted.Type
+
+export const DrinkPotionCommandRejected: Schema.TaggedStruct<
+  'DrinkPotionCommandRejected',
+  { commandId: typeof CommandId; reason: typeof BrewingRejectionReason; revision: typeof Revision }
+> = Schema.TaggedStruct('DrinkPotionCommandRejected', { commandId: CommandId, reason: BrewingRejectionReason, revision: Revision })
+export type DrinkPotionCommandRejected = typeof DrinkPotionCommandRejected.Type
+
 export const BrewingStandDelta: Schema.TaggedStruct<
   'BrewingStandDelta',
   { at: typeof BlockPos; revision: typeof Revision; state: typeof BrewingStandState; world: typeof WorldId }
@@ -177,8 +199,11 @@ export const BrewingMessage: Schema.Union<
     typeof BrewingCommand,
     typeof BrewingCommandAccepted,
     typeof BrewingCommandRejected,
+    typeof DrinkPotionCommand,
+    typeof DrinkPotionCommandAccepted,
+    typeof DrinkPotionCommandRejected,
     typeof BrewingStandDelta,
     typeof PlayerStatusEffectsDelta,
   ]
-> = Schema.Union([BrewingCommand, BrewingCommandAccepted, BrewingCommandRejected, BrewingStandDelta, PlayerStatusEffectsDelta])
+> = Schema.Union([BrewingCommand, BrewingCommandAccepted, BrewingCommandRejected, DrinkPotionCommand, DrinkPotionCommandAccepted, DrinkPotionCommandRejected, BrewingStandDelta, PlayerStatusEffectsDelta])
 export type BrewingMessage = typeof BrewingMessage.Type

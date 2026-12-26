@@ -112,6 +112,9 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
   BrewingCommand: { _tag: 'BrewingCommand', ...COMMAND_HEADER, action: { _tag: 'insert-bottle', slot: 0, bottleIndex: 0 }, at: { x: 1, y: 64, z: 0 } },
   BrewingCommandAccepted: { _tag: 'BrewingCommandAccepted', commandId: COMMAND_ID, revision: 2 },
   BrewingCommandRejected: { _tag: 'BrewingCommandRejected', commandId: COMMAND_ID, reason: 'missing-ingredients', revision: 1 },
+  DrinkPotionCommand: { _tag: 'DrinkPotionCommand', ...COMMAND_HEADER, slot: 0 },
+  DrinkPotionCommandAccepted: { _tag: 'DrinkPotionCommandAccepted', commandId: COMMAND_ID, revision: 2 },
+  DrinkPotionCommandRejected: { _tag: 'DrinkPotionCommandRejected', commandId: COMMAND_ID, reason: 'missing-ingredients', revision: 1 },
   BrewingStandDelta: {
     _tag: 'BrewingStandDelta',
     at: { x: 1, y: 64, z: 0 },
