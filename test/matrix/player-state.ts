@@ -4,32 +4,32 @@ const reference = (file: `test/${string}`, line: number, testName: string): Test
 
 const messageRoundTrip = reference(
   'test/codec.test.ts',
-  1242,
+  1245,
   'every message decodes back to a value strictly equal to the one encoded',
 )
 const legacyWireFixture = reference(
   'test/wire-fixtures.test.ts',
   124,
-  'rejects old golden bytes and checks the protocol-12 envelope for each representative family',
+  'rejects old golden bytes and checks the protocol-13 envelope for each representative family',
 )
 const malformedInventoryAction = reference(
   'test/codec.test.ts',
-  2719,
+  2727,
   'rejects command actions whose discriminant and payload cannot be executed',
 )
 const malformedInventoryDelta = reference(
   'test/codec.test.ts',
-  2792,
+  2800,
   'rejects malformed gameplay extension payloads',
 )
 const malformedDamage = reference(
   'test/codec.test.ts',
-  2827,
+  2860,
   'rejects malformed anvil, crafting and player-damage payloads',
 )
 const malformedStatusEffects = reference(
   'test/codec.test.ts',
-  2853,
+  2886,
   'rejects malformed brewing and status-effect payloads',
 )
 const malformedVitalsAndDamageResults = reference(

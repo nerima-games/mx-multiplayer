@@ -1328,6 +1328,9 @@ describe('frame round trip', () => {
         BrewingCommand | 226 UTF-8 bytes | depth 3 | max collection 7
         BrewingCommandAccepted | 104 UTF-8 bytes | depth 2 | max collection 3
         BrewingCommandRejected | 135 UTF-8 bytes | depth 2 | max collection 4
+        DrinkPotionCommand | 154 UTF-8 bytes | depth 2 | max collection 6
+        DrinkPotionCommandAccepted | 108 UTF-8 bytes | depth 2 | max collection 3
+        DrinkPotionCommandRejected | 139 UTF-8 bytes | depth 2 | max collection 4
         BrewingStandDelta | 347 UTF-8 bytes | depth 5 | max collection 5
         PlayerStatusEffectsDelta | 219 UTF-8 bytes | depth 5 | max collection 5
         EnchantingCommand | 163 UTF-8 bytes | depth 2 | max collection 7
@@ -1500,6 +1503,9 @@ describe('frame round trip', () => {
         BrewingCommand | observed 24024 UTF-8 bytes/8192 code units, depth 3, collection 7 | cap 32768 UTF-8 bytes/8192 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
         BrewingCommandAccepted | observed 3145510 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingCommandRejected | observed 3145448 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommand | observed 3145408 UTF-8 bytes/1048576 code units, depth 2, collection 6 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommandAccepted | observed 3145502 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
+        DrinkPotionCommandRejected | observed 3145440 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingStandDelta | observed 3144820 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.bottles: 3 items | 508 UTF-8 bytes | depth 5
         PlayerStatusEffectsDelta | observed 3145160 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.effects: 7824 items | 1048571 UTF-8 bytes | depth 5
         EnchantingCommand | observed 97966 UTF-8 bytes/32768 code units, depth 2, collection 7 | cap 131072 UTF-8 bytes/32768 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample

@@ -121,7 +121,7 @@ const expectedManifest = (
 
 describe('released wire fixtures', () => {
   // REGRESSION: protocol-10 goldens remain immutable evidence of the compatibility refusal.
-  it.effect('rejects old golden bytes and checks the protocol-12 envelope for each representative family', () =>
+  it.effect('rejects old golden bytes and checks the protocol-13 envelope for each representative family', () =>
     Effect.sync(() => {
       for (const sample of samples) {
         const protocol10Bytes = readFrame(protocol10Source.directory, sample.slug)
@@ -139,6 +139,10 @@ describe('released wire fixtures', () => {
 
         const protocol11Text = protocol10Text.replace('"protocolVersion":10', '"protocolVersion":11')
         expect(decodeFrame(protocol11Text)).toMatchObject({
+          _tag: 'Failure', failure: { reason: 'unsupported-protocol-version' },
+        })
+        const protocol12Text = protocol10Text.replace('"protocolVersion":10', '"protocolVersion":12')
+        expect(decodeFrame(protocol12Text)).toMatchObject({
           _tag: 'Failure', failure: { reason: 'unsupported-protocol-version' },
         })
 
@@ -172,8 +176,8 @@ describe('released wire fixtures', () => {
     }),
   )
 
-  // REGRESSION: changing one protocol-version byte must flip an accepted protocol-12 frame into a typed rejection.
-  it.effect('changes the verdict after a one-byte mutation of a protocol-12 frame', () =>
+  // REGRESSION: changing one protocol-version byte must flip an accepted protocol-13 frame into a typed rejection.
+  it.effect('changes the verdict after a one-byte mutation of a protocol-13 frame', () =>
     Effect.sync(() => {
       const protocol10Bytes = readFrame(protocol10Source.directory, 'player-move')
       const protocol10Marker = Buffer.from('"protocolVersion":10')
@@ -188,7 +192,7 @@ describe('released wire fixtures', () => {
       }
 
       const originalBytes = Buffer.from(protocol10Bytes)
-      originalBytes.set([0x32], versionByteOffset)
+      originalBytes.set([0x33], versionByteOffset)
       const mutatedBytes = Buffer.from(originalBytes)
       mutatedBytes.set([0x31], versionByteOffset)
       let changedByteCount = 0
@@ -201,7 +205,7 @@ describe('released wire fixtures', () => {
 
       const originalVerdict = decodeFrame(originalBytes.toString('utf8'))
       if (Result.isFailure(originalVerdict)) {
-        throw new Error(`protocol-12 frame unexpectedly rejected: ${originalVerdict.failure.reason}`)
+        throw new Error(`protocol-13 frame unexpectedly rejected: ${originalVerdict.failure.reason}`)
       }
       expect(originalVerdict.success).toStrictEqual(playerMove)
 

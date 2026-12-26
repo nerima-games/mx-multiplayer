@@ -2,7 +2,7 @@ import type { MatrixCell, MatrixRow, TestReference } from './index.js'
 
 const roundTrip: TestReference = {
   file: 'test/codec.test.ts',
-  line: 1242,
+  line: 1245,
   testName: 'every message decodes back to a value strictly equal to the one encoded',
 }
 const wireShape: TestReference = {
@@ -13,17 +13,17 @@ const wireShape: TestReference = {
 
 const malformedAnvilCrafting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2827,
+  line: 2860,
   testName: 'rejects malformed anvil, crafting and player-damage payloads',
 }
 const malformedBrewing: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2853,
+  line: 2886,
   testName: 'rejects malformed brewing and status-effect payloads',
 }
 const malformedEnchanting: TestReference = {
   file: 'test/codec.test.ts',
-  line: 2923,
+  line: 2956,
   testName: 'rejects malformed enchanting payloads',
 }
 
@@ -37,7 +37,7 @@ const wireOnlyEnchanting = covered(roundTrip, wireShape, malformedEnchanting)
 const legacyWireFixture: TestReference = {
   file: 'test/wire-fixtures.test.ts',
   line: 124,
-  testName: 'rejects old golden bytes and checks the protocol-12 envelope for each representative family',
+  testName: 'rejects old golden bytes and checks the protocol-13 envelope for each representative family',
 }
 const legacyWireCompatibility = covered(legacyWireFixture)
 const noLegacyWireFixture = excluded(

@@ -48,10 +48,10 @@ import {
   BrewingCommand,
   BrewingCommandAccepted,
   BrewingCommandRejected,
+  BrewingStandDelta,
   DrinkPotionCommand,
   DrinkPotionCommandAccepted,
   DrinkPotionCommandRejected,
-  BrewingStandDelta,
   PlayerStatusEffectsDelta,
 } from './protocol/brewing.js'
 import { CraftingCommand, CraftingCommandAccepted, CraftingCommandRejected } from './protocol/crafting.js'

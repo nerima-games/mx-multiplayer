@@ -155,6 +155,7 @@ const WireFrame = Schema.fromJsonString(
 const strictRootMessageTags = new Set([
   'BlockPlace',
   'DamageWitherCommand',
+  'DrinkPotionCommand',
   'EntityAttackCommand',
   'PlayerAttackCommand',
   'EndPortalUseCommand',
