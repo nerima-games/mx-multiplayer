@@ -180,6 +180,9 @@ describe('public API surface', () => {
         'FurnaceStateWire',
         'ItemStackWire',
         'BrewingSlotWire',
+        'DrinkPotionCommand',
+        'DrinkPotionCommandAccepted',
+        'DrinkPotionCommandRejected',
         'BrewingWireConversionFailure',
         'FurnaceWireConversionFailure',
         'PlayerId',
@@ -316,7 +319,7 @@ describe('public API surface', () => {
   // Docs/versioning.md, not something that happens by accident.
   it.effect('pins the protocol version, so a bump is always an explicit edit', () =>
     Effect.sync(() => {
-      expect(PROTOCOL_VERSION).toBe(12)
+      expect(PROTOCOL_VERSION).toBe(13)
     }),
   )
 

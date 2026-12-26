@@ -132,6 +132,9 @@ type WorkbenchTag =
   | 'BrewingCommand'
   | 'BrewingCommandAccepted'
   | 'BrewingCommandRejected'
+  | 'DrinkPotionCommand'
+  | 'DrinkPotionCommandAccepted'
+  | 'DrinkPotionCommandRejected'
   | 'BrewingStandDelta'
   | 'EnchantingCommand'
   | 'EnchantingCommandAccepted'
@@ -200,6 +203,9 @@ export const workbenches: Record<WorkbenchTag, MatrixRow> = {
   BrewingCommand: commandRow(wireOnlyBrewing),
   BrewingCommandAccepted: resultRow(wireOnly),
   BrewingCommandRejected: resultRow(wireOnly),
+  DrinkPotionCommand: commandRow(wireOnlyBrewing),
+  DrinkPotionCommandAccepted: resultRow(wireOnly),
+  DrinkPotionCommandRejected: resultRow(wireOnly),
   BrewingStandDelta: deltaRow(wireOnlyBrewing),
   EnchantingCommand: commandRow(wireOnlyEnchanting),
   EnchantingCommandAccepted: resultRow(wireOnly),

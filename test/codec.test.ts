@@ -129,6 +129,9 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
   BrewingCommand: { _tag: 'BrewingCommand', ...commandHeader, action: { _tag: 'insert-bottle', slot: 0, bottleIndex: 2 }, at: { x: 1, y: 64, z: 1 } },
   BrewingCommandAccepted: { _tag: 'BrewingCommandAccepted', commandId, revision: 13 },
   BrewingCommandRejected: { _tag: 'BrewingCommandRejected', commandId, reason: 'missing-ingredients', revision: 12 },
+  DrinkPotionCommand: { _tag: 'DrinkPotionCommand', ...commandHeader, slot: 0 },
+  DrinkPotionCommandAccepted: { _tag: 'DrinkPotionCommandAccepted', commandId, revision: 13 },
+  DrinkPotionCommandRejected: { _tag: 'DrinkPotionCommandRejected', commandId, reason: 'missing-ingredients', revision: 12 },
   BrewingStandDelta: {
     _tag: 'BrewingStandDelta',
     at: { x: 1, y: 64, z: 1 },
@@ -1630,7 +1633,6 @@ describe('frame round trip', () => {
           { _tag: 'insert-ingredient' as const, slot: 0 },
           { _tag: 'insert-bottle' as const, slot: 35, bottleIndex: 2 },
           { _tag: 'collect' as const, bottleIndex: 0 },
-          { _tag: 'drink' as const, slot: 35 },
         ].map((action): NetworkMessage => ({ ...SAMPLES.BrewingCommand, action })),
         { ...SAMPLES.AuthoritativeSnapshot, furnaces: [SAMPLES.FurnaceDelta.state] },
         { _tag: 'PlayerInventoryCommand', ...commandHeader, action: { _tag: 'select-slot', slot: 4 } },
@@ -2797,7 +2799,9 @@ describe('malformed input', () => {
         { ...SAMPLES.BrewingStandDelta, state: { ...SAMPLES.BrewingStandDelta.state, fuelCharges: 21 } },
         { ...SAMPLES.BrewingCommand, action: { _tag: 'insert-bottle', slot: 0, bottleIndex: 3 } },
         { ...SAMPLES.BrewingCommand, action: { _tag: 'collect', bottleIndex: 3 } },
-        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 36 } },
+        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 0 } },
+        ...[-1, 36, 1.5].map((slot) => ({ ...SAMPLES.DrinkPotionCommand, slot })),
+        { ...SAMPLES.DrinkPotionCommand, at: { x: 1, y: 64, z: 1 } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, burnTicksRemaining: 21 } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, station: 'campfire' } },
         { ...SAMPLES.FurnaceDelta, state: { ...SAMPLES.FurnaceDelta.state, fuel: { item: 'coal', count: 1, components: {} } } },
@@ -2814,6 +2818,29 @@ describe('malformed input', () => {
       for (const message of invalidMessages) {
         const text = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
         expect(rejected(text)?.reason).toBe('malformed-frame')
+      }
+    }),
+  )
+
+  it.effect('validates standalone potion drink frames and rejects protocol 12', () =>
+    Effect.sync(() => {
+      for (const slot of [0, 35]) {
+        const message = { ...SAMPLES.DrinkPotionCommand, slot }
+        expect(Result.getOrThrow(decodeFrame(encoded(message)))).toStrictEqual(message)
+      }
+      const oldFrame = JSON.stringify({ message: SAMPLES.DrinkPotionCommand, protocolVersion: 12 })
+      expect(rejected(oldFrame)?.reason).toBe('unsupported-protocol-version')
+      for (const message of [
+        { ...SAMPLES.DrinkPotionCommand, slot: -1 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 36 },
+        { ...SAMPLES.DrinkPotionCommand, slot: 0.5 },
+        { ...SAMPLES.DrinkPotionCommand, slot: null },
+        { ...SAMPLES.DrinkPotionCommand, player: '' },
+        { ...SAMPLES.DrinkPotionCommand, at: { x: 0, y: 0, z: 0 } },
+        { ...SAMPLES.DrinkPotionCommandRejected, reason: 'unknown' },
+        { ...SAMPLES.BrewingCommand, action: { _tag: 'drink', slot: 0 } },
+      ]) {
+        expect(rejected(JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION }))?.reason).toBe('malformed-frame')
       }
     }),
   )

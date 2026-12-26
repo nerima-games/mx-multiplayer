@@ -48,6 +48,9 @@ import {
   BrewingCommand,
   BrewingCommandAccepted,
   BrewingCommandRejected,
+  DrinkPotionCommand,
+  DrinkPotionCommandAccepted,
+  DrinkPotionCommandRejected,
   BrewingStandDelta,
   PlayerStatusEffectsDelta,
 } from './protocol/brewing.js'
@@ -99,7 +102,7 @@ export { BlockPos, CommandId, EntityId, PlayerId, PlayerName, Revision, WorldId 
  * `docs/design-notes.md` — the reference implementation had no version field at
  * all, which makes a rolling upgrade indistinguishable from corruption.
  */
-export const PROTOCOL_VERSION = 12
+export const PROTOCOL_VERSION = 13
 
 /** The floor every free-text identifier and content string in this protocol shares: not blank. */
 const MIN_NON_EMPTY_LENGTH = 1
@@ -1593,6 +1596,9 @@ export const NetworkMessage: Schema.Union<
     typeof BrewingCommand,
     typeof BrewingCommandAccepted,
     typeof BrewingCommandRejected,
+    typeof DrinkPotionCommand,
+    typeof DrinkPotionCommandAccepted,
+    typeof DrinkPotionCommandRejected,
     typeof BrewingStandDelta,
     typeof PlayerStatusEffectsDelta,
     typeof EnchantingCommand,
@@ -1646,6 +1652,9 @@ export const NetworkMessage: Schema.Union<
   BrewingCommand,
   BrewingCommandAccepted,
   BrewingCommandRejected,
+  DrinkPotionCommand,
+  DrinkPotionCommandAccepted,
+  DrinkPotionCommandRejected,
   BrewingStandDelta,
   PlayerStatusEffectsDelta,
   EnchantingCommand,
@@ -1685,6 +1694,7 @@ export const MESSAGE_TAGS: readonly [
   'CraftingCommand', 'CraftingCommandAccepted', 'CraftingCommandRejected',
   'PlayerDamageCommand', 'PlayerDamageCommandAccepted', 'PlayerDamageCommandRejected',
   'BrewingCommand', 'BrewingCommandAccepted', 'BrewingCommandRejected',
+  'DrinkPotionCommand', 'DrinkPotionCommandAccepted', 'DrinkPotionCommandRejected',
   'BrewingStandDelta', 'PlayerStatusEffectsDelta',
   'EnchantingCommand', 'EnchantingCommandAccepted', 'EnchantingCommandRejected', 'PlayerEnchantmentsDelta',
   'DamageEnderDragonCommand', 'DamageEnderDragonCommandAccepted', 'DamageEnderDragonCommandRejected', 'EnderDragonSnapshotDelta',
@@ -1753,6 +1763,9 @@ export const MESSAGE_TAGS: readonly [
   'BrewingCommand',
   'BrewingCommandAccepted',
   'BrewingCommandRejected',
+  'DrinkPotionCommand',
+  'DrinkPotionCommandAccepted',
+  'DrinkPotionCommandRejected',
   'BrewingStandDelta',
   'PlayerStatusEffectsDelta',
   'EnchantingCommand',
