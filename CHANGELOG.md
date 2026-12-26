@@ -1,5 +1,11 @@
 # @nerima-games/mx-multiplayer
 
+## 0.20.0
+
+### Minor Changes
+
+- Add a standalone potion drink command and advance the wire protocol to version 13. The old brewing drink action is removed. Protocol versions must match, so upgrade servers and clients together.
+
 ## 0.19.0
 
 ### Minor Changes
