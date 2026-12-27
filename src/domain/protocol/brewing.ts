@@ -31,12 +31,15 @@ export const BrewingStandState: Schema.Struct<{
 export type BrewingStandState = typeof BrewingStandState.Type
 
 /** Mirrors `@nerima-games/mx-gameplay`'s `StatusEffectType`. Not imported — see the file header. */
-export const StatusEffectType: Schema.Literals<readonly ['poison', 'regeneration', 'speed', 'hunger', 'nausea']> = Schema.Literals([
+export const StatusEffectType: Schema.Literals<readonly ['poison', 'regeneration', 'speed', 'hunger', 'nausea', 'absorption', 'resistance', 'fire_resistance']> = Schema.Literals([
   'poison',
   'regeneration',
   'speed',
   'hunger',
   'nausea',
+  'absorption',
+  'resistance',
+  'fire_resistance',
 ])
 export type StatusEffectType = typeof StatusEffectType.Type
 
@@ -55,9 +58,15 @@ export const ActiveStatusEffect: Schema.Struct<{
 export type ActiveStatusEffect = typeof ActiveStatusEffect.Type
 
 /** Mirrors `@nerima-games/mx-gameplay`'s `StatusEffectState`. Not imported — see the file header. */
-export const StatusEffectState: Schema.Struct<{ effects: Schema.$Array<typeof ActiveStatusEffect> }> = Schema.Struct({
+export const StatusEffectState: Schema.Struct<{
+  absorptionHealthPoints: Schema.optionalKey<typeof Schema.Number>
+  effects: Schema.$Array<typeof ActiveStatusEffect>
+}> = Schema.Struct({
+  absorptionHealthPoints: Schema.optionalKey(WireNumber.pipe(Schema.check(Schema.isFinite()), Schema.check(Schema.isGreaterThanOrEqualTo(ZERO)))),
   effects: Schema.Array(ActiveStatusEffect),
-})
+}).check(Schema.makeFilter((state) =>
+  (state.absorptionHealthPoints ?? ZERO) === ZERO || state.effects.some((effect) => effect.type === 'absorption'),
+))
 export type StatusEffectState = typeof StatusEffectState.Type
 
 const BREWING_SLOT_COUNT = 36

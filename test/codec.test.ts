@@ -1240,6 +1240,17 @@ const failure = (result: Result.Result<unknown, ProtocolError>): ProtocolError |
 const STRICT_PARSE_OPTIONS = { onExcessProperty: 'error' as const }
 
 describe('frame round trip', () => {
+  it.effect('round-trips the visible protection effects and absorption health boundaries', () =>
+    Effect.sync(() => {
+      const effects = (['absorption', 'resistance', 'fire_resistance'] as const).map((type) => ({
+        type, amplifier: 1, remainingSecs: 30, pulseClockSecs: 0,
+      }))
+      for (const state of [{ effects }, { effects: [], absorptionHealthPoints: 0 }, { effects, absorptionHealthPoints: 3.5 }]) {
+        const message = { ...SAMPLES.PlayerStatusEffectsDelta, state }
+        expect(Result.getOrThrow(decodeFrame(Result.getOrThrow(encodeFrame(message))))).toStrictEqual(message)
+      }
+    }),
+  )
   // REGRESSION: "every message survives encode -> text -> decode unchanged".
   // This is the whole contract of the repository. A protocol change that breaks
   // It is only observable at the far end of a socket, where the frame is gone.
@@ -2948,6 +2959,18 @@ describe('malformed input', () => {
         const text = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
         expect(rejected(text)?.reason).toBe('malformed-frame')
       }
+      for (const state of [
+        { effects: [], absorptionHealthPoints: 1 },
+        { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: -1 },
+        { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: '1' },
+        { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0, hiddenEffects: [] }] },
+      ]) {
+        const message = { ...SAMPLES.PlayerStatusEffectsDelta, state }
+        expect(rejected(JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION }))?.reason).toBe('malformed-frame')
+        expect(failure(encodeFrame(message))?.reason).toBe('unencodable-message')
+      }
+      const nonFiniteFrame = JSON.stringify({ message: { ...SAMPLES.PlayerStatusEffectsDelta, state: { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: 'NONFINITE' } }, protocolVersion: PROTOCOL_VERSION }).replace('"NONFINITE"', '1e400')
+      expect(rejected(nonFiniteFrame)?.reason).toBe('malformed-frame')
     }),
   )
 
