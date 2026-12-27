@@ -1,5 +1,11 @@
 # @nerima-games/mx-multiplayer
 
+## 0.21.0
+
+### Minor Changes
+
+- Extend the status-effects wire projection and advance the protocol to version 14.
+
 ## 0.20.0
 
 ### Minor Changes
