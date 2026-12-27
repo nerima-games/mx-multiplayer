@@ -2961,15 +2961,15 @@ describe('malformed input', () => {
       }
       for (const state of [
         { effects: [], absorptionHealthPoints: 1 },
-        { effects: [], absorptionHealthPoints: -1 },
-        { effects: [], absorptionHealthPoints: '1' },
+        { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: -1 },
+        { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: '1' },
         { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0, hiddenEffects: [] }] },
       ]) {
         const message = { ...SAMPLES.PlayerStatusEffectsDelta, state }
         expect(rejected(JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION }))?.reason).toBe('malformed-frame')
         expect(failure(encodeFrame(message))?.reason).toBe('unencodable-message')
       }
-      const nonFiniteFrame = JSON.stringify({ message: { ...SAMPLES.PlayerStatusEffectsDelta, state: { effects: [], absorptionHealthPoints: 'NONFINITE' } }, protocolVersion: PROTOCOL_VERSION }).replace('"NONFINITE"', '1e400')
+      const nonFiniteFrame = JSON.stringify({ message: { ...SAMPLES.PlayerStatusEffectsDelta, state: { effects: [{ type: 'absorption', remainingSecs: 1, pulseClockSecs: 0 }], absorptionHealthPoints: 'NONFINITE' } }, protocolVersion: PROTOCOL_VERSION }).replace('"NONFINITE"', '1e400')
       expect(rejected(nonFiniteFrame)?.reason).toBe('malformed-frame')
     }),
   )

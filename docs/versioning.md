@@ -60,6 +60,8 @@
 
 Protocol 14 は状態効果の表示用データを拡張する。Protocol 13 以前の peer とは通信できない。
 
+Protocol 13 は手持ちポーション用のコマンドを追加し、醸造台コマンドの飲用 action を削除する。Protocol 12 以前の peer とは通信できない。
+
 **混同しないこと。**
 
 | | 何を表すか | 誰が困るか |
@@ -114,4 +116,4 @@ tick から秒は kernel の `secondsForTicks` を使う。simulation が積み�
 
 ## 10. Protocol v14
 
-`PlayerStatusEffectsDelta` は `absorption`、`resistance`、`fire_resistance` と任意の `absorptionHealthPoints` を表す。吸収量は有限かつ 0 以上とし、正の値には `absorption` 効果が必要となる。wire は表示用の射影であり、隠れた効果は含まない。server と client は同じ protocol 版に更新する。
+`PlayerStatusEffectsDelta` は `absorption`、`resistance`、`fire_resistance` と任意の `absorptionHealthPoints` を表す。吸収量は有限かつ 0 以上とし、正の値には `absorption` 効果が必要となる。wire は表示用の射影であり、隠れた効果は含まない。隠れた効果の昇格時、client の tick による表示のずれは次の server delta まで残る。server と client は同じ protocol 版に更新する。
