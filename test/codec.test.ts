@@ -178,7 +178,7 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
       ],
     },
   },
-  EnchantingCommand: { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: 0 },
+  EnchantingCommand: { _tag: 'EnchantingCommand', ...commandHeader, at: { x: 1, y: 64, z: 2 }, bookshelfCount: 15, offer: 1, slot: 0 },
   EnchantingCommandAccepted: { _tag: 'EnchantingCommandAccepted', commandId, revision: 13 },
   EnchantingCommandRejected: { _tag: 'EnchantingCommandRejected', commandId, reason: 'insufficient-lapis', revision: 12 },
   EndPortalUseCommand: { _tag: 'EndPortalUseCommand', ...commandHeader, portal: { x: 1, y: 64, z: 1 } },
@@ -2982,9 +2982,13 @@ describe('malformed input', () => {
     Effect.sync(() => {
       const enchantedItem = { durability: null, enchantments: [{ id: 'sharpness', level: 1 }], item: 'iron_sword' }
       const invalidMessages = [
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 3, slot: 0 },
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: -1 },
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: 36 },
+        { ...SAMPLES.EnchantingCommand, offer: 3 },
+        { ...SAMPLES.EnchantingCommand, slot: -1 },
+        { ...SAMPLES.EnchantingCommand, slot: 36 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: -1 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: 16 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: 1.5 },
+        { ...SAMPLES.EnchantingCommand, at: { x: 0.5, y: 64, z: 0 } },
         {
           _tag: 'PlayerEnchantmentsDelta',
           items: [{ item: { ...enchantedItem, enchantments: [{ id: 'not-a-real-enchantment', level: 1 }] }, slot: 0 }],
@@ -3023,6 +3027,19 @@ describe('malformed input', () => {
         const text = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
         expect(rejected(text)?.reason).toBe('malformed-frame')
       }
+    }),
+  )
+
+  it.effect('round trips enchanting shelf count boundaries and mismatch rejection', () =>
+    Effect.sync(() => {
+      for (const bookshelfCount of [0, 15]) {
+        const message = { ...SAMPLES.EnchantingCommand, bookshelfCount }
+        const frame = Result.getOrThrow(encodeFrame(message))
+        expect(Result.getOrThrow(decodeFrame(frame))).toStrictEqual(message)
+      }
+      const message = { ...SAMPLES.EnchantingCommandRejected, reason: 'bookshelf-count-mismatch' } as const
+      const frame = Result.getOrThrow(encodeFrame(message))
+      expect(Result.getOrThrow(decodeFrame(frame))).toStrictEqual(message)
     }),
   )
 

@@ -9,7 +9,7 @@
  * domain type would let an unrelated refactor of that type silently change
  * what this build can decode.
  */
-import { CommandId, PlayerId, Revision, WireNumber, WorldId } from '../protocol/identifiers.js'
+import { BlockPos, CommandId, PlayerId, Revision, WireNumber, WorldId } from '../protocol/identifiers.js'
 import { Schema } from 'effect'
 
 const ZERO = 0
@@ -77,6 +77,8 @@ export type EnchantingOfferIndex = typeof EnchantingOfferIndex.Type
 export const EnchantingCommand: Schema.TaggedStruct<
   'EnchantingCommand',
   {
+    at: typeof BlockPos
+    bookshelfCount: typeof Schema.Number
     commandId: typeof CommandId
     expectedRevision: typeof Revision
     offer: typeof EnchantingOfferIndex
@@ -85,6 +87,8 @@ export const EnchantingCommand: Schema.TaggedStruct<
     world: typeof WorldId
   }
 > = Schema.TaggedStruct('EnchantingCommand', {
+  at: BlockPos,
+  bookshelfCount: WireNumber.pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ minimum: ZERO, maximum: 15 }))),
   commandId: CommandId,
   expectedRevision: Revision,
   offer: EnchantingOfferIndex,
@@ -106,6 +110,7 @@ export const EnchantingRejectionReason: Schema.Literals<
     'conflicting-enchantment',
     'insufficient-level',
     'insufficient-lapis',
+    'bookshelf-count-mismatch',
   ]
 > = Schema.Literals([
   'stale-revision',
@@ -118,6 +123,7 @@ export const EnchantingRejectionReason: Schema.Literals<
   'conflicting-enchantment',
   'insufficient-level',
   'insufficient-lapis',
+  'bookshelf-count-mismatch',
 ])
 export type EnchantingRejectionReason = typeof EnchantingRejectionReason.Type
 

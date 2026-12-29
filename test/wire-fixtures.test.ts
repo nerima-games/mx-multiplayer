@@ -121,7 +121,7 @@ const expectedManifest = (
 
 describe('released wire fixtures', () => {
   // REGRESSION: protocol-10 goldens remain immutable evidence of the compatibility refusal.
-  it.effect('rejects old golden bytes and checks the protocol-14 envelope for each representative family', () =>
+  it.effect('rejects old golden bytes and checks the protocol-15 envelope for each representative family', () =>
     Effect.sync(() => {
       for (const sample of samples) {
         const protocol10Bytes = readFrame(protocol10Source.directory, sample.slug)
@@ -147,6 +147,10 @@ describe('released wire fixtures', () => {
         })
         const protocol13Text = protocol10Text.replace('"protocolVersion":10', '"protocolVersion":13')
         expect(decodeFrame(protocol13Text)).toMatchObject({
+          _tag: 'Failure', failure: { reason: 'unsupported-protocol-version' },
+        })
+        const protocol14Text = protocol10Text.replace('"protocolVersion":10', '"protocolVersion":14')
+        expect(decodeFrame(protocol14Text)).toMatchObject({
           _tag: 'Failure', failure: { reason: 'unsupported-protocol-version' },
         })
 
