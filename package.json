@@ -73,7 +73,7 @@
     "@types/node": "26.6.5",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.10.2",
-    "knip": "6.45.1",
+    "knip": "6.56.2",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.7",
