@@ -43,7 +43,7 @@ const wireOnlyEnchanting = covered(roundTrip, wireShape, malformedEnchanting)
 const legacyWireFixture: TestReference = {
   file: 'test/wire-fixtures.test.ts',
   line: 124,
-  testName: 'rejects old golden bytes and checks the protocol-14 envelope for each representative family',
+  testName: 'rejects old golden bytes and checks the protocol-15 envelope for each representative family',
 }
 const legacyWireCompatibility = covered(legacyWireFixture)
 const noLegacyWireFixture = excluded(

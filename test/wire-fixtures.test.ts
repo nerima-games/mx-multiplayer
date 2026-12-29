@@ -184,8 +184,8 @@ describe('released wire fixtures', () => {
     }),
   )
 
-  // REGRESSION: changing one protocol-version byte must flip an accepted protocol-14 frame into a typed rejection.
-  it.effect('changes the verdict after a one-byte mutation of a protocol-14 frame', () =>
+  // REGRESSION: changing one protocol-version byte must flip an accepted protocol-15 frame into a typed rejection.
+  it.effect('changes the verdict after a one-byte mutation of a protocol-15 frame', () =>
     Effect.sync(() => {
       const protocol10Bytes = readFrame(protocol10Source.directory, 'player-move')
       const protocol10Marker = Buffer.from('"protocolVersion":10')
@@ -200,9 +200,9 @@ describe('released wire fixtures', () => {
       }
 
       const originalBytes = Buffer.from(protocol10Bytes)
-      originalBytes.set([0x34], versionByteOffset)
+      originalBytes.set([0x35], versionByteOffset)
       const mutatedBytes = Buffer.from(originalBytes)
-      mutatedBytes.set([0x33], versionByteOffset)
+      mutatedBytes.set([0x34], versionByteOffset)
       let changedByteCount = 0
       for (let index = 0; index < originalBytes.length; index += 1) {
         if (originalBytes.at(index) !== mutatedBytes.at(index)) {
@@ -213,14 +213,14 @@ describe('released wire fixtures', () => {
 
       const originalVerdict = decodeFrame(originalBytes.toString('utf8'))
       if (Result.isFailure(originalVerdict)) {
-        throw new Error(`protocol-14 frame unexpectedly rejected: ${originalVerdict.failure.reason}`)
+        throw new Error(`protocol-15 frame unexpectedly rejected: ${originalVerdict.failure.reason}`)
       }
       expect(originalVerdict.success).toStrictEqual(playerMove)
 
       const mutatedVerdict = decodeFrame(mutatedBytes.toString('utf8'))
       if (Result.isSuccess(mutatedVerdict)) {
         expect(mutatedVerdict.success).toStrictEqual(playerMove)
-        throw new Error('one-byte mutation to protocol 13 was unexpectedly accepted')
+        throw new Error('one-byte mutation to protocol 14 was unexpectedly accepted')
       }
       expect(mutatedVerdict.failure.reason).toBe('unsupported-protocol-version')
     }),

@@ -14,6 +14,7 @@ import { Schema } from 'effect'
 
 const ZERO = 0
 const MIN_ITEM_NAME_LENGTH = 1
+const MAX_BOOKSHELF_COUNT = 15
 
 /** Mirrors `@nerima-games/mx-gameplay`'s `ENCHANTMENT_IDS`. Not imported — see the file header. */
 export const EnchantmentId: Schema.Literals<
@@ -88,7 +89,7 @@ export const EnchantingCommand: Schema.TaggedStruct<
   }
 > = Schema.TaggedStruct('EnchantingCommand', {
   at: BlockPos,
-  bookshelfCount: WireNumber.pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ minimum: ZERO, maximum: 15 }))),
+  bookshelfCount: WireNumber.pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ minimum: ZERO, maximum: MAX_BOOKSHELF_COUNT }))),
   commandId: CommandId,
   expectedRevision: Revision,
   offer: EnchantingOfferIndex,
