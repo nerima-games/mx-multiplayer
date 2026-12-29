@@ -155,7 +155,7 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
       ],
     },
   },
-  EnchantingCommand: { _tag: 'EnchantingCommand', ...COMMAND_HEADER, offer: 1, slot: 0 },
+  EnchantingCommand: { _tag: 'EnchantingCommand', ...COMMAND_HEADER, at: { x: 1, y: 64, z: 2 }, bookshelfCount: 15, offer: 1, slot: 0 },
   EnchantingCommandAccepted: { _tag: 'EnchantingCommandAccepted', commandId: COMMAND_ID, revision: 2 },
   EnchantingCommandRejected: { _tag: 'EnchantingCommandRejected', commandId: COMMAND_ID, reason: 'insufficient-lapis', revision: 1 },
   EndPortalUseCommand: { _tag: 'EndPortalUseCommand', ...COMMAND_HEADER, portal: { x: 1, y: 64, z: 0 } },

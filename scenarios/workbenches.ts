@@ -79,7 +79,7 @@ const WORKBENCH_MESSAGES: ReadonlyArray<NetworkMessage> = [
     state: { bottles: [{ count: 1, item: 'water_bottle' }, null, null], brewProgressSecs: 8, fuel: null, fuelCharges: 4, ingredient: { count: 1, item: 'nether_wart' } },
     world: WORLD,
   },
-  { _tag: 'EnchantingCommand', ...commandHeader('g4-enchanting'), offer: ONE, slot: ZERO },
+  { _tag: 'EnchantingCommand', ...commandHeader('g4-enchanting'), at: { x: 1, y: 64, z: 2 }, bookshelfCount: 15, offer: ONE, slot: ZERO },
   { _tag: 'EnchantingCommandAccepted', commandId: CommandId.make('g4-enchanting'), revision: ONE },
   { _tag: 'EnchantingCommandRejected', commandId: CommandId.make('g4-enchanting'), reason: 'insufficient-lapis', revision: ZERO },
   {

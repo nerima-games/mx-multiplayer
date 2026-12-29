@@ -43,7 +43,7 @@ const wireOnlyEnchanting = covered(roundTrip, wireShape, malformedEnchanting)
 const legacyWireFixture: TestReference = {
   file: 'test/wire-fixtures.test.ts',
   line: 124,
-  testName: 'rejects old golden bytes and checks the protocol-14 envelope for each representative family',
+  testName: 'rejects old golden bytes and checks the protocol-15 envelope for each representative family',
 }
 const legacyWireCompatibility = covered(legacyWireFixture)
 const noLegacyWireFixture = excluded(
@@ -59,7 +59,7 @@ const authorityPathGap = gap(
   'src/domain/protocol/anvil.ts:35-45',
   'src/domain/protocol/crafting.ts:51-60',
   'src/domain/protocol/brewing.ts:131-141',
-  'src/domain/protocol/enchanting.ts:77-87',
+  'src/domain/protocol/enchanting.ts:78-100',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:760-774',
   'test/scenarios/workbenches.test.ts:24',
 )
@@ -120,7 +120,7 @@ const noUntrustedCommandPath = gap(
   'src/domain/protocol/anvil.ts:35-45',
   'src/domain/protocol/crafting.ts:51-60',
   'src/domain/protocol/brewing.ts:131-141',
-  'src/domain/protocol/enchanting.ts:77-87',
+  'src/domain/protocol/enchanting.ts:78-100',
   'apps/debug-ui/entrypoints/scenarios/scenario-runtime.ts:760-774',
   'test/scenarios/workbenches.test.ts:32',
 )

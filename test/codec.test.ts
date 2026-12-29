@@ -178,7 +178,7 @@ const SAMPLES: { readonly [Tag in NetworkMessage['_tag']]: Extract<NetworkMessag
       ],
     },
   },
-  EnchantingCommand: { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: 0 },
+  EnchantingCommand: { _tag: 'EnchantingCommand', ...commandHeader, at: { x: 1, y: 64, z: 2 }, bookshelfCount: 15, offer: 1, slot: 0 },
   EnchantingCommandAccepted: { _tag: 'EnchantingCommandAccepted', commandId, revision: 13 },
   EnchantingCommandRejected: { _tag: 'EnchantingCommandRejected', commandId, reason: 'insufficient-lapis', revision: 12 },
   EndPortalUseCommand: { _tag: 'EndPortalUseCommand', ...commandHeader, portal: { x: 1, y: 64, z: 1 } },
@@ -1345,7 +1345,7 @@ describe('frame round trip', () => {
         DrinkPotionCommandRejected | 139 UTF-8 bytes | depth 2 | max collection 4
         BrewingStandDelta | 347 UTF-8 bytes | depth 5 | max collection 5
         PlayerStatusEffectsDelta | 219 UTF-8 bytes | depth 5 | max collection 5
-        EnchantingCommand | 163 UTF-8 bytes | depth 2 | max collection 7
+        EnchantingCommand | 209 UTF-8 bytes | depth 3 | max collection 9
         EnchantingCommandAccepted | 107 UTF-8 bytes | depth 2 | max collection 3
         EnchantingCommandRejected | 137 UTF-8 bytes | depth 2 | max collection 4
         PlayerEnchantmentsDelta | 262 UTF-8 bytes | depth 7 | max collection 6
@@ -1520,7 +1520,7 @@ describe('frame round trip', () => {
         DrinkPotionCommandRejected | observed 3145440 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         BrewingStandDelta | observed 3144820 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.bottles: 3 items | 508 UTF-8 bytes | depth 5
         PlayerStatusEffectsDelta | observed 3145160 UTF-8 bytes/1048576 code units, depth 5, collection 5 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays state.effects: 7824 items | 1048571 UTF-8 bytes | depth 5
-        EnchantingCommand | observed 97966 UTF-8 bytes/32768 code units, depth 2, collection 7 | cap 131072 UTF-8 bytes/32768 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
+        EnchantingCommand | observed 97786 UTF-8 bytes/32768 code units, depth 3, collection 9 | cap 131072 UTF-8 bytes/32768 code units, depth 13 (global 13), collection 31148 (global 31148) | legacy | arrays no array fields in valid domain sample
         EnchantingCommandAccepted | observed 3145504 UTF-8 bytes/1048576 code units, depth 2, collection 3 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         EnchantingCommandRejected | observed 3145434 UTF-8 bytes/1048576 code units, depth 2, collection 4 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays no array fields in valid domain sample
         PlayerEnchantmentsDelta | observed 3133392 UTF-8 bytes/1048576 code units, depth 7, collection 36 | cap 4194304 UTF-8 bytes/1048576 code units, depth 13 (global 13), collection 31148 (global 31148) | global | arrays items: 6277 items | 1048425 UTF-8 bytes | depth 7; items[].item.enchantments: 23691 items | 1048538 UTF-8 bytes | depth 7
@@ -2982,9 +2982,15 @@ describe('malformed input', () => {
     Effect.sync(() => {
       const enchantedItem = { durability: null, enchantments: [{ id: 'sharpness', level: 1 }], item: 'iron_sword' }
       const invalidMessages = [
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 3, slot: 0 },
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: -1 },
-        { _tag: 'EnchantingCommand', ...commandHeader, offer: 1, slot: 36 },
+        { ...SAMPLES.EnchantingCommand, offer: 3 },
+        { ...SAMPLES.EnchantingCommand, slot: -1 },
+        { ...SAMPLES.EnchantingCommand, slot: 36 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: -1 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: 16 },
+        { ...SAMPLES.EnchantingCommand, bookshelfCount: 1.5 },
+        { ...SAMPLES.EnchantingCommand, at: { x: 0.5, y: 64, z: 0 } },
+        { _tag: 'EnchantingCommand', ...commandHeader, bookshelfCount: 1, offer: 1, slot: 0 },
+        { _tag: 'EnchantingCommand', ...commandHeader, at: { x: 0, y: 64, z: 0 }, offer: 1, slot: 0 },
         {
           _tag: 'PlayerEnchantmentsDelta',
           items: [{ item: { ...enchantedItem, enchantments: [{ id: 'not-a-real-enchantment', level: 1 }] }, slot: 0 }],
@@ -3023,6 +3029,19 @@ describe('malformed input', () => {
         const text = JSON.stringify({ message, protocolVersion: PROTOCOL_VERSION })
         expect(rejected(text)?.reason).toBe('malformed-frame')
       }
+    }),
+  )
+
+  it.effect('round trips enchanting shelf count boundaries and mismatch rejection', () =>
+    Effect.sync(() => {
+      for (const bookshelfCount of [0, 15]) {
+        const message = { ...SAMPLES.EnchantingCommand, bookshelfCount }
+        const frame = Result.getOrThrow(encodeFrame(message))
+        expect(Result.getOrThrow(decodeFrame(frame))).toStrictEqual(message)
+      }
+      const message = { ...SAMPLES.EnchantingCommandRejected, reason: 'bookshelf-count-mismatch' } as const
+      const frame = Result.getOrThrow(encodeFrame(message))
+      expect(Result.getOrThrow(decodeFrame(frame))).toStrictEqual(message)
     }),
   )
 
