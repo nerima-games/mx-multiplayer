@@ -89,7 +89,7 @@ export const EnchantingCommand: Schema.TaggedStruct<
   }
 > = Schema.TaggedStruct('EnchantingCommand', {
   at: BlockPos,
-  bookshelfCount: WireNumber.pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ minimum: ZERO, maximum: MAX_BOOKSHELF_COUNT }))),
+  bookshelfCount: WireNumber.pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ maximum: MAX_BOOKSHELF_COUNT, minimum: ZERO }))),
   commandId: CommandId,
   expectedRevision: Revision,
   offer: EnchantingOfferIndex,
