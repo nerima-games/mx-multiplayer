@@ -1,5 +1,11 @@
 # @nerima-games/mx-multiplayer
 
+## 0.22.0
+
+### Minor Changes
+
+- Add the enchanting table position and displayed bookshelf count to protocol 15.
+
 ## 0.21.0
 
 ### Minor Changes
