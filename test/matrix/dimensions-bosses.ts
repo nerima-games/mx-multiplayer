@@ -10,11 +10,11 @@ const roundTrip = reference(
 )
 const malformedPortal = reference(
   'test/codec.test.ts',
-  3108,
+  3127,
   'rejects client-selected portal transfer state with strict parse options',
 )
-const malformedDragon = reference('test/codec.test.ts', 3033, 'rejects malformed ender-dragon payloads')
-const malformedWither = reference('test/codec.test.ts', 3056, 'rejects malformed wither payloads')
+const malformedDragon = reference('test/codec.test.ts', 3052, 'rejects malformed ender-dragon payloads')
+const malformedWither = reference('test/codec.test.ts', 3075, 'rejects malformed wither payloads')
 const typedUnsupportedCommand = reference(
   'test/command-application.test.ts',
   192,
